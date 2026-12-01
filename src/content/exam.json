@@ -100,8 +100,8 @@
             "Implementar um change feed processor para detectar e tratar itens novos ou atualizados"
           ],
           "references": [
-            { "title": "Busca vetorial no Cosmos DB for NoSQL", "url": "https://learn.microsoft.com/azure/cosmos-db/nosql/vector-search" },
-            { "title": "Change feed processor", "url": "https://learn.microsoft.com/azure/cosmos-db/nosql/change-feed-processor" }
+            { "title": "Busca vetorial no Cosmos DB for NoSQL", "url": "https://learn.microsoft.com/azure/cosmos-db/vector-search" },
+            { "title": "Change feed processor", "url": "https://learn.microsoft.com/azure/cosmos-db/change-feed-processor" }
           ]
         },
         {
@@ -114,8 +114,8 @@
             "Otimizar conexões para melhorar throughput e reduzir latência"
           ],
           "references": [
-            { "title": "Visão geral do Azure Database for PostgreSQL (servidor flexível)", "url": "https://learn.microsoft.com/azure/postgresql/flexible-server/overview" },
-            { "title": "PgBouncer no servidor flexível", "url": "https://learn.microsoft.com/azure/postgresql/flexible-server/concepts-pgbouncer" }
+            { "title": "Visão geral do Azure Database for PostgreSQL (servidor flexível)", "url": "https://learn.microsoft.com/azure/postgresql/overview" },
+            { "title": "PgBouncer no servidor flexível", "url": "https://learn.microsoft.com/azure/postgresql/connectivity/concepts-pgbouncer" }
           ]
         },
         {
@@ -126,8 +126,8 @@
             "Executar busca por similaridade vetorial: armazenar embeddings, recuperação semântica e padrões de RAG com filtro por metadados"
           ],
           "references": [
-            { "title": "Usar o pgvector no Azure Database for PostgreSQL", "url": "https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-use-pgvector" },
-            { "title": "Otimizar o desempenho do pgvector", "url": "https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-optimize-performance-pgvector" }
+            { "title": "Usar o pgvector no Azure Database for PostgreSQL", "url": "https://learn.microsoft.com/azure/postgresql/extensions/how-to-use-pgvector" },
+            { "title": "Otimizar o desempenho do pgvector", "url": "https://learn.microsoft.com/azure/postgresql/extensions/how-to-optimize-performance-pgvector" }
           ]
         },
         {

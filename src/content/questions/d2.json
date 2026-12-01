@@ -7,14 +7,31 @@
     "difficulty": 1,
     "stem": "Um assistente de IA grava o histórico de conversa de cada usuário no Azure Cosmos DB for NoSQL. Cada usuário precisa **ler imediatamente o que ele mesmo gravou**; para os demais usuários, algum atraso é aceitável.\n\nQual nível de consistência atende ao requisito com **menor latência e custo de RU**?",
     "options": [
-      { "id": "a", "text": "Strong" },
-      { "id": "b", "text": "Bounded staleness" },
-      { "id": "c", "text": "Session" },
-      { "id": "d", "text": "Eventual" }
+      {
+        "id": "a",
+        "text": "Strong"
+      },
+      {
+        "id": "b",
+        "text": "Bounded staleness"
+      },
+      {
+        "id": "c",
+        "text": "Session"
+      },
+      {
+        "id": "d",
+        "text": "Eventual"
+      }
     ],
-    "answer": ["c"],
-    "explanation": "**Session** garante *read-your-own-writes* dentro da sessão do cliente (o token de sessão), com o mesmo custo de leitura do Eventual. É o padrão das contas Cosmos DB.\n\n- **a** e **b** garantem mais do que o necessário e custam o dobro de RU por leitura.\n- **d** não garante que o usuário leia a própria gravação.",
-    "references": ["https://learn.microsoft.com/azure/cosmos-db/consistency-levels"]
+    "answer": [
+      "c"
+    ],
+    "explanation": "**Session** garante *read-your-own-writes* dentro da sessão do cliente (o token de sessão), com o mesmo custo de leitura do Eventual. É o nível padrão aplicado às contas Cosmos DB.\n\n- **a** e **b** garantem mais do que o necessário e custam o dobro de RU por leitura.\n- **d** não garante que o usuário leia a própria gravação.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/consistency-levels",
+      "https://learn.microsoft.com/azure/cosmos-db/how-to-manage-consistency"
+    ]
   },
   {
     "id": "d2-cosmos-002",
@@ -24,16 +41,1130 @@
     "difficulty": 2,
     "stem": "Um container do Azure Cosmos DB for NoSQL recebe muitas gravações de documentos grandes e é lido quase sempre pelo `id`, com a chave de partição conhecida. Os filtros das consultas usam só duas propriedades.\n\nQuais **duas** ações reduzem o consumo de RU?",
     "options": [
-      { "id": "a", "text": "Trocar a consulta `SELECT * FROM c WHERE c.id = @id` por uma leitura pontual (`ReadItem` / `read_item`) com `id` e chave de partição" },
-      { "id": "b", "text": "Na política de indexação, excluir todos os caminhos (`/*`) e incluir só as propriedades usadas nos filtros" },
-      { "id": "c", "text": "Mudar a consistência padrão da conta para Strong" },
-      { "id": "d", "text": "Remover a chave de partição das consultas para que o SDK busque em todas as partições" }
+      {
+        "id": "a",
+        "text": "Trocar a consulta `SELECT * FROM c WHERE c.id = @id` por uma leitura pontual (`ReadItem` / `read_item`) com `id` e chave de partição"
+      },
+      {
+        "id": "b",
+        "text": "Na política de indexação, excluir todos os caminhos (`/*`) e incluir só as propriedades usadas nos filtros"
+      },
+      {
+        "id": "c",
+        "text": "Mudar a consistência padrão da conta para Strong"
+      },
+      {
+        "id": "d",
+        "text": "Remover a chave de partição das consultas para que o SDK busque em todas as partições"
+      }
     ],
-    "answer": ["a", "b"],
+    "answer": [
+      "a",
+      "b"
+    ],
     "explanation": "- **a** Leitura pontual é a operação mais barata do Cosmos DB (cerca de 1 RU para um item de 1 KB), mais barata que uma consulta equivalente.\n- **b** Cada caminho indexado aumenta o custo de gravação. Indexar só o que é filtrado reduz as RUs de escrita.\n- **c** Strong dobra o custo das leituras.\n- **d** Consultas entre partições custam mais RU e têm mais latência.",
     "references": [
       "https://learn.microsoft.com/azure/cosmos-db/request-units",
       "https://learn.microsoft.com/azure/cosmos-db/index-policy"
+    ]
+  },
+  {
+    "id": "d2-cosmos-003",
+    "domain": "D2",
+    "topic": "D2-1",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Um chatbot lê mensagens do histórico no Azure Cosmos DB for NoSQL sempre pelo `id` do item e pela chave de partição. Cada item tem cerca de 1 KB.\n\nQual é o custo aproximado, em RUs, de cada leitura pontual (point read)?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Cerca de 10 RUs, igual a uma consulta `SELECT * FROM c WHERE c.id = @id`"
+      },
+      {
+        "id": "b",
+        "text": "Cerca de 1 RU"
+      },
+      {
+        "id": "c",
+        "text": "Cerca de 100 RUs, porque cada propriedade indexada é lida separadamente"
+      },
+      {
+        "id": "d",
+        "text": "Zero RUs: só consultas e gravações consomem RUs"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "Toda operação do Cosmos DB é medida em Request Units. A leitura pontual é a mais barata delas.\n\n- **a** Leituras pontuais custam menos RUs do que consultas.\n- **b** Correta. Ler um item de ~1 KB por `id` e chave de partição custa 1 RU.\n- **c** A indexação pesa principalmente no custo de gravação, não na leitura pontual.\n- **d** Toda operação, inclusive a leitura pontual, é medida em RUs.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/request-units"
+    ]
+  },
+  {
+    "id": "d2-cosmos-004",
+    "domain": "D2",
+    "topic": "D2-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma API de atendimento lista os 20 chamados mais recentes de cada categoria com a consulta abaixo. O contêiner usa a política de indexação padrão e a consulta falha por falta de índice.\n\nQual alteração na política de indexação resolve o problema?",
+    "code": {
+      "lang": "sql",
+      "source": "SELECT TOP 20 c.id, c.category, c.createdAt\nFROM c\nORDER BY c.category ASC, c.createdAt DESC"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Criar um índice composto com `/createdAt` descendente e `/category` ascendente"
+      },
+      {
+        "id": "b",
+        "text": "Criar um índice composto com `/category` ascendente e `/createdAt` ascendente"
+      },
+      {
+        "id": "c",
+        "text": "Criar um índice composto com `/category` ascendente e `/createdAt` descendente"
+      },
+      {
+        "id": "d",
+        "text": "Incluir `/*` em `includedPaths`"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "`ORDER BY` com duas ou mais propriedades exige um índice composto cujos caminhos e ordens casem com a cláusula.\n\n- **a** A sequência dos caminhos precisa ser a mesma do `ORDER BY`; invertida, o índice não atende a consulta.\n- **b** Esse índice só atende `ORDER BY` com a mesma ordem ou com a ordem oposta em todos os caminhos (category DESC, createdAt DESC), não com ordens mistas.\n- **c** Correta. A sequência dos caminhos e a ordem (asc/desc) coincidem com o `ORDER BY`.\n- **d** Isso já é o padrão. Os índices de intervalo padrão não bastam para `ORDER BY` em várias propriedades.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/index-policy"
+    ]
+  },
+  {
+    "id": "d2-cosmos-005",
+    "domain": "D2",
+    "topic": "D2-1",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Uma equipe compara os níveis de consistência do Azure Cosmos DB para uma aplicação de IA global.\n\nQuais **duas** afirmações estão corretas?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Gravações em Strong custam o dobro de RUs das gravações em Session"
+      },
+      {
+        "id": "b",
+        "text": "Leituras em Strong e em Bounded staleness consomem cerca de 2x mais RUs que leituras em Session, Consistent prefix ou Eventual"
+      },
+      {
+        "id": "c",
+        "text": "Session garante read-your-writes para qualquer cliente, mesmo sem usar o session token"
+      },
+      {
+        "id": "d",
+        "text": "Strong não pode ser usado em contas com várias regiões de escrita"
+      },
+      {
+        "id": "e",
+        "text": "Em Consistent prefix, uma leitura pode ver o documento Doc1 v1 junto de Doc2 v2 escritos em lotes transacionais"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "- **a** Para o mesmo tipo de escrita, o custo em RUs é idêntico em todos os níveis.\n- **b** Correta. Strong e Bounded staleness leem de duas réplicas; os demais níveis leem de uma.\n- **c** A garantia vale dentro de uma sessão (token). Sem o token, a leitura se comporta como Eventual.\n- **d** Correta. Com várias regiões de escrita não é possível ter RPO e RTO zero, então o Strong não é permitido.\n- **e** Consistent prefix nunca expõe um estado fora de ordem de um lote transacional.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/consistency-levels",
+      "https://learn.microsoft.com/azure/cosmos-db/request-units"
+    ]
+  },
+  {
+    "id": "d2-cosmos-006",
+    "domain": "D2",
+    "topic": "D2-1",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Uma conta do Azure Cosmos DB tem duas regiões, com escrita em uma só, e usa **Bounded staleness**. O arquiteto precisa definir a janela de staleness (K versões ou T tempo) no menor valor permitido.\n\nQual é o mínimo em contas com mais de uma região?",
+    "options": [
+      {
+        "id": "a",
+        "text": "10 operações ou 5 segundos"
+      },
+      {
+        "id": "b",
+        "text": "1 operação ou 1 segundo"
+      },
+      {
+        "id": "c",
+        "text": "100.000 operações ou 300 segundos"
+      },
+      {
+        "id": "d",
+        "text": "Não há mínimo; é possível configurar K = 0 para comportar-se como Strong"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "O mínimo de K e T define também o RPO mínimo ao usar Bounded staleness.\n\n- **a** Esse é o mínimo de contas de uma região única.\n- **b** Não é um valor permitido: abaixo do mínimo documentado.\n- **c** Correta. É o mínimo de K e T para contas multirregião.\n- **d** Existe mínimo, e Bounded staleness não vira Strong com K zero.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/consistency-levels"
+    ]
+  },
+  {
+    "id": "d2-cosmos-007",
+    "domain": "D2",
+    "topic": "D2-1",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Uma API em C# precisa recuperar uma mensagem conhecida pelo `id` e pela chave de partição, pagando o menor número de RUs possível.\n\nQual método completa o código?",
+    "code": {
+      "lang": "csharp",
+      "source": "ItemResponse<Message> response = await container.____<Message>(\n    id: \"m1\",\n    partitionKey: new PartitionKey(\"u42\"));\n\nConsole.WriteLine(response.RequestCharge);"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "GetItemQueryIterator"
+      },
+      {
+        "id": "b",
+        "text": "UpsertItemAsync"
+      },
+      {
+        "id": "c",
+        "text": "DeleteItemAsync"
+      },
+      {
+        "id": "d",
+        "text": "ReadItemAsync"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "- **a** Executa uma consulta e devolve um iterador; consultas custam mais RUs que leituras pontuais e não têm essa assinatura.\n- **b** Grava (cria ou substitui) um item; não lê.\n- **c** Remove o item; não o devolve como leitura.\n- **d** Correta. É a leitura pontual: recebe `id` e chave de partição e é a operação de leitura mais barata.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/quickstart-dotnet",
+      "https://learn.microsoft.com/azure/cosmos-db/request-units"
+    ]
+  },
+  {
+    "id": "d2-cosmos-008",
+    "domain": "D2",
+    "topic": "D2-1",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Uma consulta com `ORDER BY` em duas propriedades vai passar a usar um índice composto. Você vai substituir o índice de propriedade única atual por esse índice composto, sem prejudicar as cargas em execução.\n\nColoque as ações na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Acompanhar o progresso da transformação do índice até que ela termine"
+      },
+      {
+        "id": "b",
+        "text": "Definir o índice composto com os caminhos na mesma sequência e ordem (asc/desc) do `ORDER BY`"
+      },
+      {
+        "id": "c",
+        "text": "Enviar a política sem o índice antigo"
+      },
+      {
+        "id": "d",
+        "text": "Enviar a política de indexação com o novo índice composto, mantendo o índice antigo"
+      }
+    ],
+    "answer": [
+      "b",
+      "d",
+      "a",
+      "c"
+    ],
+    "explanation": "Adicionar um índice leva tempo (transformação online); remover vale imediatamente.\n\n1. Defina o índice composto: a sequência dos caminhos e a ordem (asc/desc) têm de casar com o `ORDER BY` (ou ser exatamente o oposto em todos os caminhos).\n2. Envie a política com o novo índice sem remover o antigo, para as consultas continuarem usando o que existe.\n3. A transformação é assíncrona e consome RUs; as consultas só usam o novo índice quando ela termina.\n4. Só então remova o índice antigo. Remover antes prejudica as consultas que dependem dele.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/index-policy"
+    ]
+  },
+  {
+    "id": "d2-cosmos-009",
+    "domain": "D2",
+    "topic": "D2-1",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre políticas de indexação do Azure Cosmos DB for NoSQL, indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "Uma política pode omitir o caminho raiz `/*`, tanto em `includedPaths` quanto em `excludedPaths`"
+      },
+      {
+        "id": "b",
+        "text": "Alterar a política de indexação de um contêiner existente é uma operação online, que consome RUs"
+      },
+      {
+        "id": "c",
+        "text": "Um contêiner com TTL ativado pode usar `indexingMode` igual a `none`"
+      },
+      {
+        "id": "d",
+        "text": "Contêineres novos podem escolher o modo Lazy para economizar RUs"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "- **a** Não. Toda política precisa incluir ou excluir o caminho raiz `/*`.\n- **b** Sim. A transformação ocorre em segundo plano, sem afetar a disponibilidade de escrita, mas usa RUs provisionadas.\n- **c** Não. TTL exige indexação. Se nenhum caminho precisa ser indexado, use `consistent` com `/*` excluído.\n- **d** Não. Contêineres novos não podem usar Lazy, que ainda pode dar resultados incompletos.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/index-policy"
+    ]
+  },
+  {
+    "id": "d2-cosmos-010",
+    "domain": "D2",
+    "topic": "D2-1",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Um assistente global grava e lê conversas em um Azure Cosmos DB com **múltiplas regiões de escrita**. Cada usuário precisa ler as próprias gravações; para os outros, algum atraso é aceitável. A equipe quer o menor custo de leitura possível.\n\nQual nível de consistência escolher?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Session"
+      },
+      {
+        "id": "b",
+        "text": "Strong"
+      },
+      {
+        "id": "c",
+        "text": "Bounded staleness"
+      },
+      {
+        "id": "d",
+        "text": "Consistent prefix"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "- **a** Correta. Dá read-your-writes dentro da sessão, com custo e latência de leitura próximos do Eventual, e funciona com várias regiões de escrita.\n- **b** Não pode ser usado em contas com várias regiões de escrita e ainda custaria o dobro de RUs por leitura.\n- **c** Em contas com várias regiões de escrita é considerado um anti-padrão, pois depende do atraso de replicação entre regiões; também leitura 2x mais cara.\n- **d** Garante ordem, mas escritas de documentos isolados se comportam como Eventual: não garante que o usuário leia a própria escrita.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/consistency-levels"
+    ]
+  },
+  {
+    "id": "d2-cosmos-011",
+    "domain": "D2",
+    "topic": "D2-1",
+    "type": "multiple",
+    "difficulty": 3,
+    "stem": "Uma API em Python, com várias instâncias atrás de um balanceador, usa consistência **Session**. O usuário grava uma mensagem pela instância A e, em seguida, lê pela instância B, mas não enxerga a gravação. O código da instância B é:\n\nQuais **duas** mudanças ajudam a garantir read-your-writes sem trocar o nível de consistência?",
+    "code": {
+      "lang": "python",
+      "source": "# instância B: cria um cliente novo a cada requisição\ndef get_message(msg_id: str, user_id: str):\n    client = CosmosClient(ENDPOINT, DefaultAzureCredential())\n    container = client.get_database_client(\"chatdb\").get_container_client(\"messages\")\n    return container.read_item(item=msg_id, partition_key=user_id)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Manter as requisições de um mesmo usuário sempre na mesma instância (afinidade de sessão no balanceador) e, em cada instância, criar o `CosmosClient` uma única vez e reutilizá-lo"
+      },
+      {
+        "id": "b",
+        "text": "Mudar o nível de consistência padrão da conta para Eventual"
+      },
+      {
+        "id": "c",
+        "text": "Devolver ao chamador o session token da escrita e enviá-lo na leitura feita por outra instância"
+      },
+      {
+        "id": "d",
+        "text": "Aumentar as RU/s provisionadas do contêiner"
+      },
+      {
+        "id": "e",
+        "text": "Adicionar `enable_cross_partition_query=True` à leitura"
+      }
+    ],
+    "answer": [
+      "a",
+      "c"
+    ],
+    "explanation": "Cada instância tem o próprio `CosmosClient`, que guarda em cache os session tokens das escritas que ele mesmo fez. Cliente recriado, ou que nunca escreveu naquela partição, lê como Eventual.\n\n- **a** Correta. Com o usuário preso a uma instância, o mesmo cliente que fez a escrita atende a leitura; para isso o cliente não pode ser recriado a cada requisição, pois isso descarta o cache de session tokens. A doc cita o balanceador round-robin sem afinidade de sessão como causa de a leitura cair em outro nó.\n- **b** Eventual é mais fraco e não dá nenhuma garantia de ler a própria escrita.\n- **c** Correta. O token é o limite mínimo de versão que a leitura deve respeitar; a doc manda levá-lo da escrita até a leitura em outro nó (por exemplo, por cookie), sem modificar seu conteúdo.\n- **d** Throughput não altera a garantia de consistência.\n- **e** A leitura pontual já usa a chave de partição; o parâmetro não resolve a falta de token.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/consistency-levels",
+      "https://learn.microsoft.com/azure/cosmos-db/how-to-manage-consistency"
+    ]
+  },
+  {
+    "id": "d2-cosmos-012",
+    "domain": "D2",
+    "topic": "D2-1",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Um contêiner de receitas usa a política de indexação abaixo. Considere o conteúdo sob `/food/ingredients/nutrition/*`.\n\nQual afirmação descreve o resultado?",
+    "code": {
+      "lang": "json",
+      "source": "{\n  \"indexingMode\": \"consistent\",\n  \"includedPaths\": [\n    { \"path\": \"/*\" },\n    { \"path\": \"/food/ingredients/nutrition/*\" }\n  ],\n  \"excludedPaths\": [\n    { \"path\": \"/food/ingredients/*\" }\n  ]\n}"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Nada abaixo de `/food/ingredients/*` é indexado, inclusive `nutrition`, porque `excludedPaths` sempre vence"
+      },
+      {
+        "id": "b",
+        "text": "A política é rejeitada por ter caminhos em conflito"
+      },
+      {
+        "id": "c",
+        "text": "O documento inteiro é indexado, porque `includedPaths` sempre vence"
+      },
+      {
+        "id": "d",
+        "text": "O que está em `/food/ingredients/*` fica fora do índice, exceto `/food/ingredients/nutrition/*`, que é indexado; o resto do documento segue indexado por `/*`"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "Em conflito entre caminhos incluídos e excluídos, vence o caminho mais específico.\n\n- **a** Não há precedência fixa da exclusão: vence o caminho mais específico.\n- **b** Conflitos são resolvidos pela regra de especificidade; a política é válida.\n- **c** A inclusão só prevalece onde o caminho incluído é mais específico.\n- **d** Correta. O caminho incluído `/food/ingredients/nutrition/*` é mais específico que o excluído `/food/ingredients/*` e prevalece.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/index-policy"
+    ]
+  },
+  {
+    "id": "d2-cosmosvec-001",
+    "domain": "D2",
+    "topic": "D2-2",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Um assistente de RAG guarda 2 milhões de chunks com embeddings de 1536 dimensões em um contêiner do Azure Cosmos DB for NoSQL. As consultas por similaridade abrangem todo o conjunto, sem filtros que reduzam muito os candidatos.\n\nQual tipo de índice vetorial é o mais indicado?",
+    "options": [
+      {
+        "id": "a",
+        "text": "flat"
+      },
+      {
+        "id": "b",
+        "text": "quantizedFlat"
+      },
+      {
+        "id": "c",
+        "text": "diskANN"
+      },
+      {
+        "id": "d",
+        "text": "HNSW"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "- **a** É busca por força bruta e aceita no máximo 505 dimensões.\n- **b** Também é força bruta (sobre vetores comprimidos); é recomendado até cerca de 50.000 vetores no escopo da busca.\n- **c** Correta. É o mais eficiente quando a busca abrange mais de 50.000 vetores e aceita até 4096 dimensões.\n- **d** Não é um tipo de índice vetorial do Cosmos DB; os tipos são flat, quantizedFlat e diskANN.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/vector-search"
+    ]
+  },
+  {
+    "id": "d2-cosmosvec-002",
+    "domain": "D2",
+    "topic": "D2-2",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A equipe define a política vetorial e o índice abaixo para embeddings de 1536 dimensões. Qual é o problema da configuração?",
+    "code": {
+      "lang": "python",
+      "source": "vector_embedding_policy = {\n    \"vectorEmbeddings\": [\n        {\"path\": \"/embedding\", \"dataType\": \"float32\", \"distanceFunction\": \"cosine\", \"dimensions\": 1536}\n    ]\n}\n\nindexing_policy = {\n    \"includedPaths\": [{\"path\": \"/*\"}],\n    \"excludedPaths\": [{\"path\": \"/embedding/*\"}],\n    \"vectorIndexes\": [{\"path\": \"/embedding\", \"type\": \"flat\"}],\n}"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "O índice `flat` aceita no máximo 505 dimensões; para 1536 é preciso usar `quantizedFlat` ou `diskANN`"
+      },
+      {
+        "id": "b",
+        "text": "O `dataType` `float32` não é aceito; só `float16` é permitido"
+      },
+      {
+        "id": "c",
+        "text": "O caminho do vetor não pode estar em `excludedPaths`"
+      },
+      {
+        "id": "d",
+        "text": "`cosine` só pode ser usada com `diskANN`"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "- **a** Correta. O limite do `flat` é 505 dimensões; `quantizedFlat` e `diskANN` chegam a 4096.\n- **b** Os tipos aceitos são `float32`, `float16`, `int8` e `uint8`.\n- **c** É o contrário: excluir o caminho do vetor evita RU e latência extras na inserção.\n- **d** A função de distância é definida na política vetorial do contêiner (`distanceFunction`), não pelo tipo de índice.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/vector-search",
+      "https://learn.microsoft.com/azure/cosmos-db/index-policy"
+    ]
+  },
+  {
+    "id": "d2-cosmosvec-003",
+    "domain": "D2",
+    "topic": "D2-2",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "A consulta abaixo faz busca por similaridade em um contêiner com índice vetorial, mas tem latência e consumo de RU maiores que o necessário. O que falta?",
+    "code": {
+      "lang": "sql",
+      "source": "SELECT c.title, VectorDistance(c.embedding, @queryEmbedding) AS SimilarityScore\nFROM c\nORDER BY VectorDistance(c.embedding, @queryEmbedding)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Adicionar `GROUP BY c.title`"
+      },
+      {
+        "id": "b",
+        "text": "Trocar o `ORDER BY` por `ORDER BY c.title`"
+      },
+      {
+        "id": "c",
+        "text": "Adicionar `DISTINCT`"
+      },
+      {
+        "id": "d",
+        "text": "Limitar o resultado com `TOP N`, por exemplo `SELECT TOP 10 ...`"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "Sem limite de resultados, a busca vetorial tenta devolver muito mais itens do que o necessário.\n\n- **a** Agrupar não limita a busca vetorial e pode mudar o resultado.\n- **b** Perde-se a ordenação por similaridade, que é o objetivo da consulta.\n- **c** Remove duplicados, mas não reduz o trabalho da busca vetorial.\n- **d** Correta. A documentação manda usar sempre `TOP N` em consultas vetoriais, para evitar mais RUs e latência.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/vector-search",
+      "https://learn.microsoft.com/cosmos-db/query/vectordistance"
+    ]
+  },
+  {
+    "id": "d2-cosmosvec-004",
+    "domain": "D2",
+    "topic": "D2-2",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Durante a ingestão de milhões de chunks com embeddings de 1536 dimensões, as inserções têm consumo de RU e latência altos. A política de indexação do contêiner é a abaixo.\n\nQual ajuste reduz o custo das inserções?",
+    "code": {
+      "lang": "python",
+      "source": "indexing_policy = {\n    \"includedPaths\": [{\"path\": \"/*\"}],\n    \"excludedPaths\": [{\"path\": '/\"_etag\"/?'}],\n    \"vectorIndexes\": [{\"path\": \"/embedding\", \"type\": \"diskANN\"}],\n}"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Trocar `diskANN` por `flat`"
+      },
+      {
+        "id": "b",
+        "text": "Adicionar `{\"path\": \"/embedding/*\"}` a `excludedPaths`"
+      },
+      {
+        "id": "c",
+        "text": "Definir `indexingMode` como `none`"
+      },
+      {
+        "id": "d",
+        "text": "Trocar o `dataType` para `float16`"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "- **a** `flat` aceita no máximo 505 dimensões e é busca por força bruta; não resolve o custo de inserção.\n- **b** Correta. O caminho do vetor deve ficar fora do índice de propriedades comum; sem isso, a inserção custa mais RU e latência.\n- **c** O modo `none` desativa a indexação do contêiner inteiro (é usado em contêineres de chave-valor ou em cargas em massa), o que prejudica as consultas; a doc corrige o custo da inserção excluindo só o caminho do vetor.\n- **d** `float16` reduz o armazenamento do vetor em cerca de 50%, com alguma perda de precisão, mas não corrige o custo de indexar o caminho.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/how-to-python-vector-index-query",
+      "https://learn.microsoft.com/azure/cosmos-db/vector-search"
+    ]
+  },
+  {
+    "id": "d2-cosmosvec-005",
+    "domain": "D2",
+    "topic": "D2-2",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Uma função em Python precisa reagir a documentos novos ou atualizados de um contêiner do Cosmos DB for NoSQL, controlando o ritmo da leitura e guardando o ponto de continuação.\n\nQual abordagem o SDK Python oferece?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A classe `ChangeFeedProcessor` do SDK Python, com um lease container"
+      },
+      {
+        "id": "b",
+        "text": "Uma consulta `SELECT * FROM c WHERE c._ts > @ultimo` agendada a cada minuto"
+      },
+      {
+        "id": "c",
+        "text": "O pull model, com `container.query_items_change_feed(...)` e um continuation token"
+      },
+      {
+        "id": "d",
+        "text": "O modo all versions and deletes usado com `ChangeFeedProcessor` em Python"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "- **a** O change feed processor só existe nos SDKs .NET e Java.\n- **b** É uma consulta comum, não o change feed: não tem checkpoint do feed nem ordenação garantida das mudanças.\n- **c** Correta. Em Python (e Node.js) o change feed é lido pelo pull model, com checkpoint manual por continuation token.\n- **d** Nesse modo o processor também só existe em .NET e Java.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/change-feed-pull-model",
+      "https://learn.microsoft.com/azure/cosmos-db/change-feed-modes"
+    ]
+  },
+  {
+    "id": "d2-cosmosvec-006",
+    "domain": "D2",
+    "topic": "D2-2",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "O processor abaixo, em latest version mode, sincroniza chunks com um índice externo. Os chunks excluídos continuam no índice, porque nenhum delete chega ao delegate. O backup contínuo não está habilitado na conta e não pode ser habilitado agora.\n\nQual solução funciona?",
+    "code": {
+      "lang": "csharp",
+      "source": "ChangeFeedProcessor processor = container\n    .GetChangeFeedProcessorBuilder<Chunk>(\"vector-sync\", HandleChangesAsync)\n    .WithInstanceName(\"worker-1\")\n    .WithLeaseContainer(leases)\n    .Build();\n\nawait processor.StartAsync();"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Em vez de excluir, marcar o item com um flag (por exemplo `deleted: true`) e um TTL: o change feed captura a atualização e o item é removido quando o TTL expira"
+      },
+      {
+        "id": "b",
+        "text": "Filtrar o change feed por `operationType = delete`"
+      },
+      {
+        "id": "c",
+        "text": "Trocar para all versions and deletes mode, começando do início do contêiner"
+      },
+      {
+        "id": "d",
+        "text": "Usar `WithStartTime(DateTime.MinValue.ToUniversalTime())` para recuperar os deletes antigos"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "- **a** Correta. É a alternativa documentada para capturar remoções no modo latest version.\n- **b** No latest version mode não há tipo de operação nem filtro por operação, e deletes não são capturados.\n- **c** Esse modo exige backup contínuo e só começa de \"agora\" ou de um checkpoint, nunca do início.\n- **d** Um item excluído deixa de existir no change feed; reler do começo não o devolve.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/change-feed-modes",
+      "https://learn.microsoft.com/azure/cosmos-db/change-feed-processor"
+    ]
+  },
+  {
+    "id": "d2-cosmosvec-007",
+    "domain": "D2",
+    "topic": "D2-2",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Quais **duas** afirmações descrevem corretamente o change feed no modo **latest version**?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Captura deletes e expirações por TTL"
+      },
+      {
+        "id": "b",
+        "text": "Se um item é criado e atualizado antes da leitura, apenas a versão atualizada aparece"
+      },
+      {
+        "id": "c",
+        "text": "Exige backup contínuo configurado na conta"
+      },
+      {
+        "id": "d",
+        "text": "Informa, nos metadados, se a mudança foi `create`, `replace` ou `delete`"
+      },
+      {
+        "id": "e",
+        "text": "É possível começar a leitura pelo início do contêiner ou por um ponto no tempo"
+      }
+    ],
+    "answer": [
+      "b",
+      "e"
+    ],
+    "explanation": "- **a** Isso é do modo all versions and deletes; no latest version, deletes não são capturados.\n- **b** Correta. O modo entrega o estado mais recente do item; mudanças intermediárias podem não aparecer.\n- **c** O pré-requisito de backup contínuo é do modo all versions and deletes.\n- **d** No latest version não há indicação de insert x update; os metadados de operação são do modo all versions and deletes.\n- **e** Correta. Não há período de retenção fixo; o ponto de partida pode ser o início, uma data/hora, \"agora\" ou um checkpoint.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/change-feed-modes"
+    ]
+  },
+  {
+    "id": "d2-cosmosvec-008",
+    "domain": "D2",
+    "topic": "D2-2",
+    "type": "multiple",
+    "difficulty": 3,
+    "stem": "Um change feed processor em C# precisa ser escalado horizontalmente, de uma para várias instâncias, dividindo os leases entre elas.\n\nQuais **três** condições precisam ser atendidas?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Todas as instâncias usam a mesma configuração de lease container"
+      },
+      {
+        "id": "b",
+        "text": "Cada instância usa um lease container exclusivo"
+      },
+      {
+        "id": "c",
+        "text": "Todas as instâncias usam o mesmo `processorName`"
+      },
+      {
+        "id": "d",
+        "text": "O número de instâncias é maior que o de leases, para sobrar capacidade"
+      },
+      {
+        "id": "e",
+        "text": "Cada instância usa um `WithInstanceName` diferente"
+      }
+    ],
+    "answer": [
+      "a",
+      "c",
+      "e"
+    ],
+    "explanation": "O processor distribui os leases igualmente entre as instâncias de uma mesma unidade de implantação.\n\n- **a** Correta. É assim que as instâncias enxergam os mesmos leases.\n- **b** Com contêineres separados cada instância processaria tudo sozinha, duplicando o trabalho.\n- **c** Correta. O nome identifica a unidade de implantação; nomes diferentes criam fluxos independentes.\n- **d** Um lease pertence a uma instância por vez; instâncias além do número de leases ficam ociosas.\n- **e** Correta. O nome da instância precisa ser único para que os leases sejam distribuídos.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/change-feed-processor"
+    ]
+  },
+  {
+    "id": "d2-cosmosvec-009",
+    "domain": "D2",
+    "topic": "D2-2",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Você vai iniciar um change feed processor em C# no modo latest version para sincronizar embeddings.\n\nColoque as ações na ordem do exemplo da documentação, em que o lease container é obtido antes de montar o builder.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Chamar `Build` e depois `StartAsync`"
+      },
+      {
+        "id": "b",
+        "text": "Chamar `GetChangeFeedProcessorBuilder<T>` no contêiner monitorado, informando o processorName e o delegate"
+      },
+      {
+        "id": "c",
+        "text": "Criar (ou obter) o lease container"
+      },
+      {
+        "id": "d",
+        "text": "Configurar `WithInstanceName` e `WithLeaseContainer`"
+      }
+    ],
+    "answer": [
+      "c",
+      "b",
+      "d",
+      "a"
+    ],
+    "explanation": "1. O lease container guarda o estado do processor; no exemplo da doc ele é obtido primeiro, para ser passado ao builder depois.\n2. O builder parte do contêiner monitorado e recebe o nome do processor e o delegate que trata cada lote.\n3. O nome da instância e o lease container completam a configuração.\n4. `Build` cria a instância e `StartAsync` inicia a leitura.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/change-feed-processor"
+    ]
+  },
+  {
+    "id": "d2-cosmosvec-010",
+    "domain": "D2",
+    "topic": "D2-2",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre o change feed processor e o estimator no Azure Cosmos DB, indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "O estimator informa quantas mudanças ainda esperam para ser lidas pelo processor"
+      },
+      {
+        "id": "b",
+        "text": "O estimator precisa rodar no mesmo processo do change feed processor"
+      },
+      {
+        "id": "c",
+        "text": "Cada estimativa consome RUs dos contêineres monitorado e de leases"
+      },
+      {
+        "id": "d",
+        "text": "O change feed processor garante entrega exatamente uma vez"
+      }
+    ],
+    "answer": [
+      "a",
+      "c"
+    ],
+    "explanation": "- **a** Sim. Ele mede a diferença entre o último item processado (estado dos leases) e a mudança mais recente.\n- **b** Não. A recomendação é implantá-lo em uma instância independente; ele só precisa do mesmo nome e do mesmo lease container.\n- **c** Sim. Quanto menor o intervalo entre medições, maior o consumo.\n- **d** Não. A garantia é at-least-once: um lote pode ser reenviado se o delegate falhar.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/how-to-use-change-feed-estimator",
+      "https://learn.microsoft.com/azure/cosmos-db/change-feed-processor"
+    ]
+  },
+  {
+    "id": "d2-pg-001",
+    "domain": "D2",
+    "topic": "D2-3",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Uma equipe cria um banco para RAG em um Azure Database for PostgreSQL (servidor flexível) e executa o comando abaixo. A execução falha informando que a extensão não é permitida.\n\nO que resolve o problema?",
+    "code": {
+      "lang": "sql",
+      "source": "CREATE EXTENSION vector;"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Executar `CREATE EXTENSION pgvector;`"
+      },
+      {
+        "id": "b",
+        "text": "Adicionar `vector` ao parâmetro de servidor `azure.extensions` e executar o comando de novo"
+      },
+      {
+        "id": "c",
+        "text": "Adicionar `vector` a `shared_preload_libraries` e reiniciar o servidor"
+      },
+      {
+        "id": "d",
+        "text": "Conceder o papel `azure_pg_admin` ao usuário, mantendo a extensão fora da lista"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "- **a** O nome da extensão é `vector`; `pgvector` é o nome do projeto. O problema é a lista de permissões.\n- **b** Correta. Antes do `CREATE EXTENSION`, a extensão precisa estar na lista de permissões do servidor.\n- **c** `shared_preload_libraries` é para módulos e para extensões que exigem biblioteca na inicialização; a mensagem aponta a falta de permissão.\n- **d** Sem a extensão na lista de permissões, os comandos `CREATE/ALTER/DROP EXTENSION` continuam falhando.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-allow-extensions",
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-create-extensions"
+    ]
+  },
+  {
+    "id": "d2-pg-002",
+    "domain": "D2",
+    "topic": "D2-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma API em Python conecta ao Azure Database for PostgreSQL com Microsoft Entra ID, usando o token como senha.\n\nQual escopo deve ser passado a `get_token`?",
+    "code": {
+      "lang": "python",
+      "source": "credential = DefaultAzureCredential()\ntoken = credential.get_token(\"____\").token\n\nconn = psycopg.connect(\n    host=HOST, dbname=\"ragdb\", user=USER,\n    password=token, sslmode=\"require\",\n)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "https://management.azure.com/.default"
+      },
+      {
+        "id": "b",
+        "text": "https://redis.azure.com/.default"
+      },
+      {
+        "id": "c",
+        "text": "https://database.windows.net/.default"
+      },
+      {
+        "id": "d",
+        "text": "https://ossrdbms-aad.database.windows.net/.default"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "- **a** É o escopo do Azure Resource Manager (plano de controle), não do acesso a dados.\n- **b** É o escopo do Azure Managed Redis.\n- **c** É o escopo do Azure SQL, não do PostgreSQL.\n- **d** Correta. É o escopo de token para bancos open source (PostgreSQL) do Azure.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/connectivity/connect-python"
+    ]
+  },
+  {
+    "id": "d2-pg-003",
+    "domain": "D2",
+    "topic": "D2-3",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Uma API em C# abre milhares de conexões curtas ao Azure Database for PostgreSQL (servidor flexível, General Purpose). O PgBouncer embutido já está habilitado (`pgbouncer.enabled = true`).\n\nQue porta a aplicação deve usar para passar pelo pooler?",
+    "code": {
+      "lang": "csharp",
+      "source": "var builder = new NpgsqlConnectionStringBuilder\n{\n    Host = Environment.GetEnvironmentVariable(\"PGHOST\"),\n    Port = ____,\n    Database = \"ragdb\",\n    Username = Environment.GetEnvironmentVariable(\"PGUSER\"),\n    Password = Environment.GetEnvironmentVariable(\"PGPASSWORD\"),\n    SslMode = SslMode.Require,\n};"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "6432"
+      },
+      {
+        "id": "b",
+        "text": "5432"
+      },
+      {
+        "id": "c",
+        "text": "10000"
+      },
+      {
+        "id": "d",
+        "text": "8432"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "- **a** Correta. O PgBouncer embutido atende na porta 6432, com o mesmo hostname do servidor.\n- **b** É a porta direta do PostgreSQL, que não passa pelo pooler.\n- **c** É a porta do Azure Managed Redis.\n- **d** Essa porta leva ao PgBouncer dos nós worker de clusters elásticos, não ao do servidor flexível.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/connectivity/concepts-pgbouncer"
+    ]
+  },
+  {
+    "id": "d2-pg-004",
+    "domain": "D2",
+    "topic": "D2-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Ao modelar a tabela de chunks de um sistema de RAG, o `CREATE INDEX` abaixo falha com o erro `column does not have dimensions`.\n\nComo corrigir?",
+    "code": {
+      "lang": "sql",
+      "source": "CREATE TABLE chunks (\n    id bigint PRIMARY KEY,\n    content text,\n    embedding vector\n);\n\nCREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Aumentar `maintenance_work_mem` antes de criar o índice"
+      },
+      {
+        "id": "b",
+        "text": "Trocar `hnsw` por `ivfflat`, que aceita colunas sem dimensões"
+      },
+      {
+        "id": "c",
+        "text": "Definir as dimensões da coluna, por exemplo `embedding vector(1536)`"
+      },
+      {
+        "id": "d",
+        "text": "Trocar o tipo da coluna para `text` e converter para vetor na consulta"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "- **a** Memória acelera o build, mas não resolve a falta de dimensões.\n- **b** A exigência vale para os índices vetoriais em geral, inclusive IVFFlat.\n- **c** Correta. Para indexar uma coluna `vector`, ela precisa ter dimensões definidas.\n- **d** Um `text` não pode ser indexado como vetor; o índice vetorial exige a coluna `vector(N)`.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-optimize-performance-pgvector"
+    ]
+  },
+  {
+    "id": "d2-pg-005",
+    "domain": "D2",
+    "topic": "D2-3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Uma tabela de 20 milhões de embeddings já está carregada e a equipe vai criar o índice DiskANN abaixo. O build é lento, e a equipe quer acelerá-lo sem manter um custo alto depois.\n\nQual abordagem é adequada?",
+    "code": {
+      "lang": "sql",
+      "source": "CREATE INDEX chunks_diskann_idx\n    ON chunks USING diskann (embedding vector_cosine_ops);"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Descartar os dados e criar o índice antes de recarregá-los, pois indexar tabela vazia é mais rápido"
+      },
+      {
+        "id": "b",
+        "text": "Reduzir o armazenamento provisionado para liberar I/O"
+      },
+      {
+        "id": "c",
+        "text": "Mudar o servidor para a tier Burstable durante o build"
+      },
+      {
+        "id": "d",
+        "text": "Aumentar `maintenance_work_mem` e usar workers paralelos, subindo temporariamente a memória do servidor durante o build e reduzindo-a depois"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "- **a** O recomendado é carregar os dados antes de indexar: é mais rápido e o layout fica melhor.\n- **b** O armazenamento só pode ser aumentado, nunca reduzido.\n- **c** O Burstable usa créditos de CPU: sob carga sustentada eles acabam e a CPU fica limitada à linha de base, o oposto do que um build intenso precisa. A doc recomenda subir memória, não trocar para Burstable.\n- **d** Correta. A documentação recomenda mais memória (`maintenance_work_mem`) e workers paralelos no build, escalando a memória só durante a construção e reduzindo-a depois.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-use-pgdiskann",
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-optimize-performance-pgvector",
+      "https://learn.microsoft.com/azure/postgresql/compute-storage/concepts-compute"
+    ]
+  },
+  {
+    "id": "d2-pg-006",
+    "domain": "D2",
+    "topic": "D2-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um servidor flexível foi provisionado com 2 TiB de armazenamento Premium SSD, mas os dados ocupam apenas 400 GiB. O time quer reduzir o disco para 512 GiB e baixar o custo.\n\nO que é possível fazer?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Reduzir online pelo portal, sem downtime"
+      },
+      {
+        "id": "b",
+        "text": "Não é possível reduzir o armazenamento de um servidor existente; ele só pode ser aumentado"
+      },
+      {
+        "id": "c",
+        "text": "Reduzir apenas se o disco for Premium SSD v2"
+      },
+      {
+        "id": "d",
+        "text": "Reduzir com um reinício do servidor"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "- **a** Não existe redução de armazenamento, online ou não.\n- **b** Correta. Em qualquer tipo de disco o armazenamento só pode ser aumentado, não reduzido.\n- **c** A restrição vale independentemente do tipo de armazenamento.\n- **d** Um reinício não permite diminuir o disco provisionado.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/compute-storage/concepts-storage"
+    ]
+  },
+  {
+    "id": "d2-pg-007",
+    "domain": "D2",
+    "topic": "D2-3",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Uma API recebe picos de requisições e cada uma abre sua própria conexão ao PostgreSQL, deixando o servidor lento por excesso de processos de conexão.\n\nQuais **duas** práticas reduzem o custo das conexões?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Reutilizar conexões com um pool no cliente (por exemplo, criar o `NpgsqlDataSource` uma vez)"
+      },
+      {
+        "id": "b",
+        "text": "Abrir e fechar uma conexão a cada requisição para não deixar conexões ociosas"
+      },
+      {
+        "id": "c",
+        "text": "Usar statement pooling junto de prepared statements"
+      },
+      {
+        "id": "d",
+        "text": "Habilitar o PgBouncer embutido e apontar a aplicação para a porta 6432"
+      },
+      {
+        "id": "e",
+        "text": "Aumentar o número de conexões diretas até o limite do servidor"
+      }
+    ],
+    "answer": [
+      "a",
+      "d"
+    ],
+    "explanation": "O PostgreSQL usa um processo por conexão: conexões ociosas e de vida curta são caras.\n\n- **a** Correta. Reaproveitar conexões evita iniciar um novo processo a cada operação.\n- **b** Cada nova conexão inicia um processo; é exatamente o padrão que degrada o desempenho.\n- **c** O modo statement pooling não pode ser usado com prepared statements.\n- **d** Correta. O pooler mantém poucas conexões reais e usa uma conexão do servidor só durante a transação.\n- **e** Mais conexões diretas ampliam o consumo de recursos; o servidor sofre acima de poucos milhares.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/connectivity/concepts-connection-pooling-best-practices",
+      "https://learn.microsoft.com/azure/postgresql/connectivity/concepts-pgbouncer"
+    ]
+  },
+  {
+    "id": "d2-pg-008",
+    "domain": "D2",
+    "topic": "D2-3",
+    "type": "multiple",
+    "difficulty": 3,
+    "stem": "Uma equipe vai usar o índice DiskANN (`pg_diskann`) em um servidor flexível PostgreSQL 16 novo, sem nenhuma extensão habilitada.\n\nQuais **duas** ações são necessárias?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Adicionar `pg_diskann` a `shared_preload_libraries`"
+      },
+      {
+        "id": "b",
+        "text": "Criar a extensão `azure_ai`"
+      },
+      {
+        "id": "c",
+        "text": "Permitir `pg_diskann` no parâmetro `azure.extensions`"
+      },
+      {
+        "id": "d",
+        "text": "Rebaixar o servidor para o PostgreSQL 13"
+      },
+      {
+        "id": "e",
+        "text": "Executar `CREATE EXTENSION pg_diskann CASCADE;` no banco"
+      }
+    ],
+    "answer": [
+      "c",
+      "e"
+    ],
+    "explanation": "- **a** O fluxo documentado do `pg_diskann` é permitir a extensão e criá-la; ela não consta entre as que exigem `shared_preload_libraries` na lista oficial de extensões.\n- **b** `azure_ai` integra serviços de IA; não é pré-requisito do DiskANN.\n- **c** Correta. Toda extensão precisa estar na lista de permissões antes do `CREATE EXTENSION`.\n- **d** `pg_diskann` não é suportado no PostgreSQL 13.\n- **e** Correta. A extensão depende de `vector`; `CASCADE` cria também a dependência.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-use-pgdiskann",
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-create-extensions",
+      "https://learn.microsoft.com/azure/postgresql/extensions/concepts-extensions-versions"
+    ]
+  },
+  {
+    "id": "d2-pg-009",
+    "domain": "D2",
+    "topic": "D2-3",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Uma equipe vai adotar o PgBouncer embutido em um servidor flexível (General Purpose) que atende uma aplicação em produção.\n\nColoque as ações na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Testar a aplicação em QA apontando para o PgBouncer"
+      },
+      {
+        "id": "b",
+        "text": "Definir `pgbouncer.enabled` como `true` nos parâmetros do servidor"
+      },
+      {
+        "id": "c",
+        "text": "Apontar a produção para a porta 6432 e monitorar erros da aplicação"
+      },
+      {
+        "id": "d",
+        "text": "Conectar ao servidor pela porta 6432 e verificar que a conexão funciona"
+      }
+    ],
+    "answer": [
+      "b",
+      "d",
+      "a",
+      "c"
+    ],
+    "explanation": "1. O parâmetro habilita o pooler, sem reiniciar o servidor.\n2. Teste simples de conectividade (por exemplo, com `psql`) trocando 5432 por 6432.\n3. Valide compatibilidade (prepared statements, modo de pool) fora da produção.\n4. Só então migre a produção, acompanhando erros que indiquem incompatibilidade.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/connectivity/concepts-pgbouncer"
+    ]
+  },
+  {
+    "id": "d2-pg-010",
+    "domain": "D2",
+    "topic": "D2-3",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre o PgBouncer embutido no Azure Database for PostgreSQL (servidor flexível), indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "O PgBouncer roda na mesma máquina virtual do servidor de banco de dados"
+      },
+      {
+        "id": "b",
+        "text": "O modo de pool padrão é `transaction`"
+      },
+      {
+        "id": "c",
+        "text": "Prepared statements em nível de protocolo funcionam por padrão"
+      },
+      {
+        "id": "d",
+        "text": "O recurso é suportado na tier Burstable"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "- **a** Sim. É um recurso embutido, que roda na mesma VM do servidor.\n- **b** Sim. `pgbouncer.pool_mode` vem como `transaction`.\n- **c** Não. Só funcionam com `pgbouncer.max_prepared_statements` maior que zero; o padrão é 0.\n- **d** Não. O PgBouncer embutido é suportado em General Purpose e Memory Optimized.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/connectivity/concepts-pgbouncer"
     ]
   },
   {
@@ -44,14 +1175,33 @@
     "difficulty": 2,
     "stem": "Você vai armazenar embeddings de 1536 dimensões num Azure Database for PostgreSQL (servidor flexível) recém-criado e consultar os documentos mais parecidos com uma pergunta.\n\nColoque as ações na ordem correta.",
     "options": [
-      { "id": "a", "text": "Criar a tabela com a coluna `embedding vector(1536)`" },
-      { "id": "b", "text": "Adicionar `VECTOR` ao parâmetro de servidor `azure.extensions`" },
-      { "id": "c", "text": "Consultar com `ORDER BY embedding <=> $1 LIMIT 5`" },
-      { "id": "d", "text": "Executar `CREATE EXTENSION vector;` no banco" }
+      {
+        "id": "a",
+        "text": "Criar a tabela com a coluna `embedding vector(1536)`"
+      },
+      {
+        "id": "b",
+        "text": "Adicionar `VECTOR` ao parâmetro de servidor `azure.extensions`"
+      },
+      {
+        "id": "c",
+        "text": "Consultar com `ORDER BY embedding <=> $1 LIMIT 5`"
+      },
+      {
+        "id": "d",
+        "text": "Executar `CREATE EXTENSION vector;` no banco"
+      }
     ],
-    "answer": ["b", "d", "a", "c"],
+    "answer": [
+      "b",
+      "d",
+      "a",
+      "c"
+    ],
     "explanation": "No servidor flexível, uma extensão só pode ser criada depois de entrar na lista de permissões (`azure.extensions`). Em seguida, `CREATE EXTENSION vector` habilita o tipo `vector` no banco, o que permite criar a coluna. A consulta por similaridade vem por último.",
-    "references": ["https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-use-pgvector"]
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-use-pgvector"
+    ]
   },
   {
     "id": "d2-pgvector-002",
@@ -65,13 +1215,613 @@
       "source": "cur.execute(\n    \"\"\"\n    SELECT id, content\n    FROM documents\n    WHERE tenant_id = %s\n    ORDER BY embedding ____ %s::vector\n    LIMIT 5\n    \"\"\",\n    (tenant_id, query_embedding),\n)"
     },
     "options": [
-      { "id": "a", "text": "`<->`" },
-      { "id": "b", "text": "`<=>`" },
-      { "id": "c", "text": "`<#>`" },
-      { "id": "d", "text": "`@@`" }
+      {
+        "id": "a",
+        "text": "`<->`"
+      },
+      {
+        "id": "b",
+        "text": "`<=>`"
+      },
+      {
+        "id": "c",
+        "text": "`<#>`"
+      },
+      {
+        "id": "d",
+        "text": "`@@`"
+      }
     ],
-    "answer": ["b"],
+    "answer": [
+      "b"
+    ],
     "explanation": "No pgvector, `<=>` é a distância de cosseno.\n\n- **a** `<->` é a distância euclidiana (L2).\n- **c** `<#>` é o produto interno negativo.\n- **d** `@@` é o operador de busca textual (`tsvector`), não vetorial.\n\nPara que um índice HNSW ou IVFFlat seja usado nessa consulta, ele precisa ser criado com a classe de operadores correspondente: `vector_cosine_ops`.",
-    "references": ["https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-use-pgvector"]
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-use-pgvector"
+    ]
+  },
+  {
+    "id": "d2-pgvector-003",
+    "domain": "D2",
+    "topic": "D2-4",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Um pipeline de ingestão vai criar o índice vetorial antes de carregar qualquer dado, em uma tabela vazia, e inserir embeddings continuamente depois.\n\nQual índice do pgvector pode ser criado em tabela vazia, sem etapa de treinamento?",
+    "options": [
+      {
+        "id": "a",
+        "text": "HNSW"
+      },
+      {
+        "id": "b",
+        "text": "IVFFlat"
+      },
+      {
+        "id": "c",
+        "text": "Apenas DiskANN, porque HNSW também exige treinamento"
+      },
+      {
+        "id": "d",
+        "text": "Nenhum: todos os índices vetoriais exigem dados prévios"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "- **a** Correta. Não tem passo de treinamento; o índice pode ser criado em tabela vazia.\n- **b** Usa k-means para particionar os dados em listas; deve ser criado depois de carregar os dados.\n- **c** O HNSW não exige treinamento; o DiskANN também dispensa, mas a afirmação sobre o HNSW está errada.\n- **d** HNSW e DiskANN podem ser criados em tabela vazia.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-optimize-performance-pgvector"
+    ]
+  },
+  {
+    "id": "d2-pgvector-004",
+    "domain": "D2",
+    "topic": "D2-4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma tabela de chunks tem cerca de 500 mil linhas, já carregadas. Seguindo o ponto de partida da documentação para IVFFlat, qual valor de `lists` usar?",
+    "code": {
+      "lang": "sql",
+      "source": "CREATE INDEX chunks_ivf_idx ON chunks\n    USING ivfflat (embedding vector_cosine_ops)\n    WITH (lists = ____);"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "50"
+      },
+      {
+        "id": "b",
+        "text": "500"
+      },
+      {
+        "id": "c",
+        "text": "707"
+      },
+      {
+        "id": "d",
+        "text": "5.000"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "Ponto de partida para `lists`: linhas/1000 até 1 milhão de linhas; raiz quadrada das linhas acima disso.\n\n- **a** É o ponto de partida de `probes` (lists / 10), não de `lists`.\n- **b** Correta. 500.000 / 1000 = 500, a regra para tabelas de até 1 milhão de linhas.\n- **c** A raiz quadrada das linhas vale para tabelas com mais de 1 milhão de linhas.\n- **d** Seria o valor para cerca de 5 milhões de linhas, dez vezes maior que o necessário aqui.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-optimize-performance-pgvector"
+    ]
+  },
+  {
+    "id": "d2-pgvector-005",
+    "domain": "D2",
+    "topic": "D2-4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma consulta de RAG usa um índice HNSW criado com os valores padrão e devolve resultados com recall abaixo do esperado. A equipe não quer reconstruir o índice.\n\nQual ajuste melhora o recall?",
+    "code": {
+      "lang": "sql",
+      "source": "SELECT id, content\nFROM chunks\nORDER BY embedding <=> '[0.12, -0.03, 0.88]'\nLIMIT 10;"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Aumentar `m` e `ef_construction` do índice existente"
+      },
+      {
+        "id": "b",
+        "text": "Ajustar `ivfflat.probes`"
+      },
+      {
+        "id": "c",
+        "text": "Aumentar `hnsw.ef_search` (por exemplo, `SET LOCAL hnsw.ef_search = 100`)"
+      },
+      {
+        "id": "d",
+        "text": "Trocar a classe de operadores para `vector_l2_ops`"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "- **a** São parâmetros de construção; mudá-los exige recriar o índice.\n- **b** `probes` é parâmetro do IVFFlat, não do HNSW.\n- **c** Correta. É parâmetro de consulta (padrão 40): mais candidatos, mais recall e mais latência, sem reconstruir o índice.\n- **d** Não melhora o recall e deixaria o índice incompatível com o operador `<=>` da consulta.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-optimize-performance-pgvector"
+    ]
+  },
+  {
+    "id": "d2-pgvector-006",
+    "domain": "D2",
+    "topic": "D2-4",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Uma aplicação de RAG filtra os chunks do plano `premium` e ordena pelo produto interno. A tabela tem um índice parcial para esse subconjunto, mas o plano de execução mostra `Seq Scan` com `Sort`.\n\nPor que o índice não é usado?",
+    "code": {
+      "lang": "sql",
+      "source": "CREATE INDEX chunks_premium_idx ON chunks\n    USING ivfflat (embedding vector_ip_ops) WITH (lists = 100)\n    WHERE tier = 'premium';\n\nEXPLAIN\nSELECT id FROM chunks\nWHERE tier LIKE 'premium'\nORDER BY embedding <#> '[2,2,2]'\nLIMIT 5;"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Índices parciais não suportam o método IVFFlat"
+      },
+      {
+        "id": "b",
+        "text": "Falta definir `SET ivfflat.probes` antes da consulta"
+      },
+      {
+        "id": "c",
+        "text": "O operador `<#>` não pode ser usado com índices parciais"
+      },
+      {
+        "id": "d",
+        "text": "O predicado `tier LIKE 'premium'` não tem a mesma forma do predicado do índice (`tier = 'premium'`); reescrever com `=` permite o uso do índice"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "- **a** Índices parciais funcionam com IVFFlat; a documentação traz exatamente esse exemplo.\n- **b** `probes` ajusta o recall, mas não decide se o planejador usa o índice.\n- **c** `<#>` é o operador de produto interno e casa com `vector_ip_ops`, usado nesse índice.\n- **d** Correta. O planejador só usa o índice parcial quando o `WHERE` da consulta coincide com a definição do índice.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-optimize-performance-pgvector"
+    ]
+  },
+  {
+    "id": "d2-pgvector-007",
+    "domain": "D2",
+    "topic": "D2-4",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Uma equipe adota um modelo que gera embeddings de 3072 dimensões e recebe o erro abaixo ao criar o índice HNSW. Ela precisa de um índice aproximado sem reduzir as dimensões.\n\nQual alternativa atende?",
+    "code": {
+      "lang": "sql",
+      "source": "CREATE TABLE chunks (id bigint PRIMARY KEY, embedding vector(3072));\n\nCREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);\n-- ERROR:  column cannot have more than 2000 dimensions for hnsw index"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Usar `pg_diskann` com `product_quantized = true` (suporta até 16.000 dimensões a partir da v0.6)"
+      },
+      {
+        "id": "b",
+        "text": "Recriar o índice HNSW com `m = 64`, que eleva o limite para 4096 dimensões"
+      },
+      {
+        "id": "c",
+        "text": "Criar um índice IVFFlat com mais `lists`; o limite de dimensões só vale para HNSW"
+      },
+      {
+        "id": "d",
+        "text": "Não é possível armazenar vetores acima de 2000 dimensões"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "- **a** Correta. O DiskANN com quantização por produto indexa vetores acima do limite de 2000 dimensões do HNSW e do IVFFlat.\n- **b** `m` não altera o limite: HNSW e IVFFlat indexam no máximo 2000 dimensões.\n- **c** O limite de 2000 dimensões vale também para IVFFlat.\n- **d** É possível armazená-los; o limite é só para indexar com HNSW ou IVFFlat.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-use-pgdiskann",
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-optimize-performance-pgvector"
+    ]
+  },
+  {
+    "id": "d2-pgvector-008",
+    "domain": "D2",
+    "topic": "D2-4",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Quais **duas** afirmações comparam corretamente os índices IVFFlat e HNSW do pgvector?",
+    "options": [
+      {
+        "id": "a",
+        "text": "O HNSW precisa de dados para o treinamento k-means; o IVFFlat não"
+      },
+      {
+        "id": "b",
+        "text": "O IVFFlat tem build mais rápido e usa menos memória que o HNSW"
+      },
+      {
+        "id": "c",
+        "text": "Com `probes` igual a `lists`, o IVFFlat continua usando o índice com recall perfeito"
+      },
+      {
+        "id": "d",
+        "text": "O HNSW oferece melhor relação entre velocidade e recall, ao custo de mais tempo e memória no build"
+      },
+      {
+        "id": "e",
+        "text": "O IVFFlat é criado, de preferência, em tabela vazia, e o HNSW só depois de carregar os dados"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "- **a** É o contrário: o IVFFlat treina com k-means; o HNSW não tem treinamento.\n- **b** Correta. É a vantagem do IVFFlat; em troca, tem pior relação velocidade/recall.\n- **c** Nesse caso a busca equivale a uma busca exata e o planejador deixa de usar o índice.\n- **d** Correta. É o equilíbrio documentado entre os dois métodos.\n- **e** A recomendação para o IVFFlat é carregar os dados antes; o HNSW pode ser criado em tabela vazia.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-optimize-performance-pgvector"
+    ]
+  },
+  {
+    "id": "d2-pgvector-009",
+    "domain": "D2",
+    "topic": "D2-4",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Você vai montar a busca por similaridade de um RAG com índice IVFFlat em uma tabela que será carregada em lote.\n\nColoque as ações na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Conferir com `EXPLAIN` que a consulta usa o índice"
+      },
+      {
+        "id": "b",
+        "text": "Carregar os dados na tabela"
+      },
+      {
+        "id": "c",
+        "text": "Ajustar `ivfflat.probes` (por exemplo, com `SET LOCAL` na transação)"
+      },
+      {
+        "id": "d",
+        "text": "Criar o índice IVFFlat com `vector_cosine_ops` e o valor de `lists`"
+      }
+    ],
+    "answer": [
+      "b",
+      "d",
+      "c",
+      "a"
+    ],
+    "explanation": "1. O IVFFlat treina com os dados (k-means); criar o índice depois da carga é mais rápido e gera um layout melhor.\n2. O índice usa a classe de operadores que casa com o operador `<=>` da consulta.\n3. `probes` define quantas listas são visitadas na consulta e pode ser ajustado por conexão ou por transação.\n4. Confirme no plano que o índice é usado (um `probes` igual a `lists` faria o planejador ignorá-lo).",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-optimize-performance-pgvector"
+    ]
+  },
+  {
+    "id": "d2-pgvector-010",
+    "domain": "D2",
+    "topic": "D2-4",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre operadores e índices do pgvector no Azure Database for PostgreSQL, indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "Um índice criado com `vector_l2_ops` é usado por consultas que ordenam com o operador `<=>`"
+      },
+      {
+        "id": "b",
+        "text": "O operador `<#>` retorna o produto interno negativo"
+      },
+      {
+        "id": "c",
+        "text": "Sem índice, o pgvector executa busca exata, com recall perfeito"
+      },
+      {
+        "id": "d",
+        "text": "Com `ivfflat.probes` igual ao número de `lists`, o planejador ainda usa o índice IVFFlat"
+      }
+    ],
+    "answer": [
+      "b",
+      "c"
+    ],
+    "explanation": "- **a** Não. O operador da consulta precisa casar com a classe do índice: `<=>` (cosseno) exige `vector_cosine_ops`.\n- **b** Sim. `<#>` é o produto interno negativo; `<->` é L2 e `<=>` é cosseno.\n- **c** Sim. Sem índice, a busca é exata; os índices trocam recall por desempenho.\n- **d** Não. Buscar todas as listas equivale a uma busca exata, e o planejador não usa o índice.",
+    "references": [
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-optimize-performance-pgvector",
+      "https://learn.microsoft.com/azure/postgresql/extensions/how-to-use-pgvector"
+    ]
+  },
+  {
+    "id": "d2-redis-001",
+    "domain": "D2",
+    "topic": "D2-5",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Um catálogo usa Azure Managed Redis com o padrão cache-aside para o produto, como no código de leitura abaixo.\n\nO que a aplicação deve fazer quando um produto é atualizado?",
+    "code": {
+      "lang": "python",
+      "source": "def get_product(product_id: str) -> dict:\n    key = f\"catalog:product:{product_id}\"\n    cached = r.get(key)\n    if cached:\n        return json.loads(cached)\n    product = load_from_database(product_id)   # cache miss\n    if product is not None:\n        r.set(key, json.dumps(product), ex=300)\n    return product"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Gravar a alteração no banco de dados e, depois, remover a chave da cache"
+      },
+      {
+        "id": "b",
+        "text": "Remover a chave da cache e, depois, gravar a alteração no banco"
+      },
+      {
+        "id": "c",
+        "text": "Gravar só na cache e atualizar o banco mais tarde"
+      },
+      {
+        "id": "d",
+        "text": "Não tocar na cache e esperar o TTL expirar"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "- **a** Correta. O cache-aside invalida a chave após a escrita; a próxima leitura repopula a cache com o dado novo.\n- **b** Um leitor concorrente pode repopular a cache com o dado antigo entre os dois passos, deixando o dado velho na cache.\n- **c** Isso é um padrão de escrita diferido (write-behind), não cache-aside; o banco fica desatualizado.\n- **d** Os leitores veem o dado antigo até o TTL terminar; a invalidação na escrita evita essa janela.",
+    "references": [
+      "https://learn.microsoft.com/azure/architecture/patterns/cache-aside"
+    ]
+  },
+  {
+    "id": "d2-redis-002",
+    "domain": "D2",
+    "topic": "D2-5",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma API em Python conecta a uma instância do **Azure Managed Redis** com Microsoft Entra ID.\n\nQual porta completa o código?",
+    "code": {
+      "lang": "python",
+      "source": "r = redis.Redis(\n    host=\"<nome>.<regiao>.redis.azure.net\",\n    port=____,\n    ssl=True,\n    decode_responses=True,\n    credential_provider=credential_provider,\n)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "6380"
+      },
+      {
+        "id": "b",
+        "text": "10000"
+      },
+      {
+        "id": "c",
+        "text": "6379"
+      },
+      {
+        "id": "d",
+        "text": "443"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "- **a** É a porta TLS do Azure Cache for Redis, uma oferta diferente.\n- **b** Correta. É a porta do Azure Managed Redis (e dos caches Enterprise).\n- **c** É a porta padrão do Redis comunitário; no AMR a doc usa a 10000 (o AMR exige TLS por padrão).\n- **d** É a porta HTTPS; o AMR atende o protocolo Redis na porta 10000.",
+    "references": [
+      "https://learn.microsoft.com/azure/redis/python-get-started"
+    ]
+  },
+  {
+    "id": "d2-redis-003",
+    "domain": "D2",
+    "topic": "D2-5",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Um time criou uma instância Balanced do Azure Managed Redis (Redis 7.4) sem nenhum módulo e com a política de cluster OSS. Agora precisa de busca vetorial com `FT.CREATE` e `FT.SEARCH` para um RAG.\n\nO que deve fazer?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Habilitar o módulo RediSearch nas configurações da instância existente"
+      },
+      {
+        "id": "b",
+        "text": "Carregar o módulo com o comando `MODULE LOAD`"
+      },
+      {
+        "id": "c",
+        "text": "Criar uma nova instância com o módulo RediSearch habilitado e a política Enterprise ou Non-clustered, e migrar os dados"
+      },
+      {
+        "id": "d",
+        "text": "Trocar o tier para Flash Optimized, que inclui todos os módulos"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "- **a** Com Redis 7.4, não é possível adicionar módulos depois da criação.\n- **b** O AMR não permite carregar módulos manualmente.\n- **c** Correta. No Redis 7.4 os módulos são escolhidos na criação, e o RediSearch não funciona com a política OSS.\n- **d** O Flash Optimized não oferece RediSearch (só RedisJSON).",
+    "references": [
+      "https://learn.microsoft.com/azure/redis/redis-modules",
+      "https://learn.microsoft.com/azure/redis/overview-vector-similarity"
+    ]
+  },
+  {
+    "id": "d2-redis-004",
+    "domain": "D2",
+    "topic": "D2-5",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um agente grava sessões de conversa no Azure Managed Redis sem definir expiração, como no `redis-cli` abaixo. A instância usa a política de despejo padrão e a memória está quase cheia.\n\nO que acontece quando a memória acaba?",
+    "code": {
+      "lang": "bash",
+      "source": "> SET chat:session:42 \"{...}\"\nOK\n> TTL chat:session:42\n(integer) -1"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "As chaves menos usadas são removidas automaticamente, mesmo sem TTL"
+      },
+      {
+        "id": "b",
+        "text": "O Azure Managed Redis aumenta a memória automaticamente"
+      },
+      {
+        "id": "c",
+        "text": "O Redis remove chaves aleatórias até liberar espaço"
+      },
+      {
+        "id": "d",
+        "text": "Nenhuma dessas chaves é elegível para despejo na política `volatile-lru`; a solução é definir TTL (ou usar `allkeys-lru`)"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "- **a** Isso descreve `allkeys-lru`, que não é a política padrão.\n- **b** Não há escala automática de memória; o aviso é monitorar Used Memory Percentage e escalar.\n- **c** Não é o comportamento da política padrão.\n- **d** Correta. A política padrão do AMR é `volatile-lru`: só chaves com TTL podem ser despejadas. Sem TTL, nada é removido.",
+    "references": [
+      "https://learn.microsoft.com/azure/redis/best-practices-memory-management"
+    ]
+  },
+  {
+    "id": "d2-redis-005",
+    "domain": "D2",
+    "topic": "D2-5",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Quais **duas** afirmações sobre busca vetorial no Azure Managed Redis estão corretas?",
+    "options": [
+      {
+        "id": "a",
+        "text": "O RediSearch oferece índices vetoriais FLAT (exato) e HNSW (aproximado)"
+      },
+      {
+        "id": "b",
+        "text": "O RediSearch funciona com a política de cluster OSS"
+      },
+      {
+        "id": "c",
+        "text": "O RediSearch está disponível no tier Flash Optimized"
+      },
+      {
+        "id": "d",
+        "text": "Os vetores podem ser armazenados em hashes ou em documentos JSON"
+      },
+      {
+        "id": "e",
+        "text": "Dá para adicionar o RediSearch a uma instância existente, a qualquer momento"
+      }
+    ],
+    "answer": [
+      "a",
+      "d"
+    ],
+    "explanation": "- **a** Correta. FLAT faz força bruta e HNSW é aproximado; ambos suportam busca KNN.\n- **b** O RediSearch exige Enterprise ou Non-clustered; não funciona com OSS.\n- **c** Disponível em Memory Optimized, Balanced e Compute Optimized; não no Flash Optimized.\n- **d** Correta. A documentação lista as duas estruturas, e recomenda guardar metadados junto do vetor.\n- **e** Os módulos devem ser habilitados na criação da instância.",
+    "references": [
+      "https://learn.microsoft.com/azure/redis/overview-vector-similarity",
+      "https://learn.microsoft.com/azure/redis/redis-modules"
+    ]
+  },
+  {
+    "id": "d2-redis-006",
+    "domain": "D2",
+    "topic": "D2-5",
+    "type": "multiple",
+    "difficulty": 3,
+    "stem": "Uma equipe migra de **Azure Cache for Redis** (Basic, Standard ou Premium) para **Azure Managed Redis**.\n\nQuais **duas** diferenças estão corretas?",
+    "options": [
+      {
+        "id": "a",
+        "text": "O AMR não suporta autenticação com Microsoft Entra ID"
+      },
+      {
+        "id": "b",
+        "text": "O AMR roda vários processos Redis (shards) por nó, sobre o Redis Enterprise, enquanto as tiers Basic, Standard e Premium usam o Redis comunitário, com um processo por nó"
+      },
+      {
+        "id": "c",
+        "text": "O AMR usa a porta TLS 10000, e o Azure Cache for Redis usa a 6380"
+      },
+      {
+        "id": "d",
+        "text": "As duas ofertas usam a mesma porta TLS"
+      },
+      {
+        "id": "e",
+        "text": "No AMR o Redis é single-thread por nó, como nas tiers Basic, Standard e Premium"
+      }
+    ],
+    "answer": [
+      "b",
+      "c"
+    ],
+    "explanation": "- **a** O AMR usa Entra ID por padrão.\n- **b** Correta. A arquitetura multi-shard do AMR usa melhor as vCPUs.\n- **c** Correta. As portas são diferentes e o código de conexão precisa mudar.\n- **d** São 10000 no AMR e 6380 no Azure Cache for Redis.\n- **e** Single-thread é uma limitação do Redis comunitário usado nas tiers Basic, Standard e Premium.",
+    "references": [
+      "https://learn.microsoft.com/azure/redis/architecture",
+      "https://learn.microsoft.com/azure/redis/python-get-started"
+    ]
+  },
+  {
+    "id": "d2-redis-007",
+    "domain": "D2",
+    "topic": "D2-5",
+    "type": "ordering",
+    "difficulty": 1,
+    "stem": "Um chatbot usa o padrão cache-aside no Azure Managed Redis para ler o perfil do usuário.\n\nColoque as etapas do caminho de leitura na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Gravar o resultado na cache com expiração (TTL)"
+      },
+      {
+        "id": "b",
+        "text": "Tentar ler a chave na cache"
+      },
+      {
+        "id": "c",
+        "text": "Devolver o dado ao chamador"
+      },
+      {
+        "id": "d",
+        "text": "Em caso de miss, consultar o banco de dados"
+      }
+    ],
+    "answer": [
+      "b",
+      "d",
+      "a",
+      "c"
+    ],
+    "explanation": "1. A aplicação sempre consulta a cache primeiro.\n2. Se o item não está na cache (cache miss), ele é buscado na fonte.\n3. O item é adicionado à cache, com expiração para não ficar velho para sempre.\n4. Só então o dado é devolvido ao chamador.",
+    "references": [
+      "https://learn.microsoft.com/azure/architecture/patterns/cache-aside"
+    ]
+  },
+  {
+    "id": "d2-redis-008",
+    "domain": "D2",
+    "topic": "D2-5",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre o Azure Managed Redis, indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "O RediSearch funciona com a política de cluster OSS"
+      },
+      {
+        "id": "b",
+        "text": "A autenticação com Microsoft Entra ID vem habilitada por padrão"
+      },
+      {
+        "id": "c",
+        "text": "A persistência de dados é a forma recomendada de fazer backups periódicos"
+      },
+      {
+        "id": "d",
+        "text": "O cache-aside garante que cache e banco de dados estejam sempre consistentes"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "- **a** Não. Funciona com Enterprise ou Non-clustered, não com OSS.\n- **b** Sim. Novos caches usam Entra ID por padrão, com identidade gerenciada habilitada.\n- **c** Não. Para backups periódicos, use a exportação (import/export); a persistência serve para recuperação rápida.\n- **d** Não. Há janela de dado velho entre a escrita e a próxima leitura, e alterações externas só aparecem quando o item é recarregado.",
+    "references": [
+      "https://learn.microsoft.com/azure/redis/best-practices-development",
+      "https://learn.microsoft.com/azure/redis/overview"
+    ]
   }
 ]
