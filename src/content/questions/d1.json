@@ -7,14 +7,557 @@
     "difficulty": 1,
     "stem": "Um pipeline de CI roda num agente **sem Docker instalado**. Ele precisa criar a imagem a partir do `Dockerfile` do repositório e publicá-la no registro `contosoacr` com a tag `app:v1`.\n\nQual comando atende ao requisito?",
     "options": [
-      { "id": "a", "text": "`docker build -t contosoacr.azurecr.io/app:v1 .` seguido de `docker push contosoacr.azurecr.io/app:v1`" },
-      { "id": "b", "text": "`az acr build --registry contosoacr --image app:v1 .`" },
-      { "id": "c", "text": "`az acr import --name contosoacr --source app:v1`" },
-      { "id": "d", "text": "`az acr login --name contosoacr` seguido de `docker push contosoacr.azurecr.io/app:v1`" }
+      {
+        "id": "a",
+        "text": "`docker build -t contosoacr.azurecr.io/app:v1 .` seguido de `docker push contosoacr.azurecr.io/app:v1`"
+      },
+      {
+        "id": "b",
+        "text": "`az acr build --registry contosoacr --image app:v1 .`"
+      },
+      {
+        "id": "c",
+        "text": "`az acr import --name contosoacr --source app:v1`"
+      },
+      {
+        "id": "d",
+        "text": "`az acr login --name contosoacr` seguido de `docker push contosoacr.azurecr.io/app:v1`"
+      }
     ],
-    "answer": ["b"],
+    "answer": [
+      "b"
+    ],
     "explanation": "`az acr build` é uma *quick task* do ACR Tasks: envia o contexto de build para o Azure, cria a imagem na nuvem e a publica no registro, sem precisar de Docker no agente.\n\n- **a** e **d** dependem do Docker local, que não existe no agente.\n- **c** `az acr import` copia uma imagem que já existe em outro registro; não faz build a partir de um Dockerfile.",
-    "references": ["https://learn.microsoft.com/azure/container-registry/container-registry-tasks-overview"]
+    "references": [
+      "https://learn.microsoft.com/azure/container-registry/container-registry-tasks-overview"
+    ]
+  },
+  {
+    "id": "d1-acr-002",
+    "domain": "D1",
+    "topic": "D1-1",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Uma empresa vai usar o Azure Container Registry para atender clusters em três regiões, com **um único nome de registro** e replicação automática das imagens entre as regiões. O acesso ao registro também deve ser restrito por **private endpoints**.\n\nQual SKU atende aos dois requisitos?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Premium"
+      },
+      {
+        "id": "b",
+        "text": "Standard"
+      },
+      {
+        "id": "c",
+        "text": "Basic"
+      },
+      {
+        "id": "d",
+        "text": "Standard, usando `az acr import` para copiar as imagens para um registro em cada região"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "**Premium** é o único SKU com geo-replicação e private link com private endpoints. Com geo-replicação você mantém um registro, um endpoint global (`<registro>.azurecr.io`) e as imagens são sincronizadas entre as réplicas.\n\n- **b** e **c** não oferecem geo-replicação nem private endpoints.\n- **d** `az acr import` copia imagens entre registros separados; não é replicação gerenciada e continua sem private endpoints no Standard.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-registry/container-registry-skus",
+      "https://learn.microsoft.com/azure/container-registry/container-registry-geo-replication"
+    ]
+  },
+  {
+    "id": "d1-acr-003",
+    "domain": "D1",
+    "topic": "D1-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um pipeline publica a imagem `shop/api` no ACR, e ela é implantada em um cluster AKS com 20 nós que escala com frequência. A equipe quer garantir que **nenhum nó novo puxe, por engano, uma versão diferente** da que foi implantada.\n\nQual estratégia de tag atende ao requisito?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Reutilizar a tag estável `latest` e republicá-la a cada build"
+      },
+      {
+        "id": "b",
+        "text": "Usar a tag estável `1.0` e atualizá-la a cada correção de segurança"
+      },
+      {
+        "id": "c",
+        "text": "Usar uma tag única por build (por exemplo, o ID do build ou `{{.Run.ID}}`) e implantar essa tag"
+      },
+      {
+        "id": "d",
+        "text": "Apagar as imagens antigas do registro depois de cada implantação"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "A documentação recomenda **tags únicas para implantações**: se o contêiner reiniciar ou o orquestrador escalar para mais nós, nenhum host puxa por acidente uma versão diferente das demais. Tags estáveis ficam para **imagens base**.\n\n- **a** e **b** são tags estáveis: continuam recebendo atualizações e podem introduzir inconsistência em produção.\n- **d** reduz o tamanho do registro, mas não garante que a tag implantada seja a mesma em todos os nós.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-registry/container-registry-image-tag-version"
+    ]
+  },
+  {
+    "id": "d1-acr-004",
+    "domain": "D1",
+    "topic": "D1-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma equipe criou a tarefa abaixo no ACR Tasks.\n\nO que essa tarefa faz?",
+    "code": {
+      "lang": "bash",
+      "source": "az acr task create \\\n  --name nightly-hello \\\n  --registry contosoacr \\\n  --cmd mcr.microsoft.com/hello-world \\\n  --schedule \"0 21 * * *\" \\\n  --context /dev/null"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Executa a cada 21 minutos, a partir do momento da criação"
+      },
+      {
+        "id": "b",
+        "text": "Executa todo dia às 21:00, no fuso horário de quem criou a tarefa"
+      },
+      {
+        "id": "c",
+        "text": "Executa somente quando há um commit no repositório usado como contexto"
+      },
+      {
+        "id": "d",
+        "text": "Executa todo dia às 21:00 UTC, sem código-fonte de contexto (`/dev/null`)"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "O gatilho de timer do ACR Tasks usa uma expressão cron de cinco campos (`minuto hora dia mês dia-da-semana`) **sempre em UTC**. `\"0 21 * * *\"` dispara diariamente às 21:00 UTC. Como a tarefa só executa a imagem indicada em `--cmd`, o contexto é `/dev/null`.\n\n- **a** a expressão não é um intervalo em minutos.\n- **b** o fuso é UTC, não o do usuário.\n- **c** não há gatilho de commit: não existe repositório Git de contexto nem token de acesso.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-registry/container-registry-tasks-scheduled",
+      "https://learn.microsoft.com/azure/container-registry/container-registry-tasks-overview"
+    ]
+  },
+  {
+    "id": "d1-acr-005",
+    "domain": "D1",
+    "topic": "D1-1",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Você vai configurar uma tarefa do ACR Tasks que compila a imagem a cada **commit** na branch principal de um repositório **privado** do GitHub.\n\nColoque as ações na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Executar `az acr task create` com `--context`, `--file`, `--image` e `--git-access-token`"
+      },
+      {
+        "id": "b",
+        "text": "Fazer um commit no repositório e conferir a execução com `az acr task list-runs` ou `az acr task logs`"
+      },
+      {
+        "id": "c",
+        "text": "Criar um personal access token do GitHub com o escopo `repo` (controle total)"
+      },
+      {
+        "id": "d",
+        "text": "Testar a tarefa manualmente com `az acr task run`"
+      }
+    ],
+    "answer": [
+      "c",
+      "a",
+      "d",
+      "b"
+    ],
+    "explanation": "Ordem: **c** o gatilho de commit precisa de um personal access token para o ACR Tasks criar o webhook (repositório privado exige `repo`); **a** a tarefa é criada apontando para o contexto Git e recebendo o token; **d** a execução manual valida a definição de build antes de depender do gatilho; **b** o commit dispara a execução (o gatilho de commit vem habilitado por padrão), e `list-runs` mostra o gatilho como Commit.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-registry/container-registry-tutorial-build-task",
+      "https://learn.microsoft.com/azure/container-registry/container-registry-tasks-overview"
+    ]
+  },
+  {
+    "id": "d1-acr-006",
+    "domain": "D1",
+    "topic": "D1-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "O arquivo `acr-task.yaml` abaixo é executado com `az acr run -f acr-task.yaml .`.\n\nQual afirmação descreve a execução?",
+    "code": {
+      "lang": "yaml",
+      "source": "version: v1.1.0\nsteps:\n  - id: build-web\n    build: -t $Registry/web:$ID -f Dockerfile .\n    when: [\"-\"]\n  - id: build-test\n    build: -t web-test -f Dockerfile.test .\n    when: [\"-\"]\n  - id: run-web\n    cmd: $Registry/web:$ID\n    when: [\"build-web\"]\n  - id: func-tests\n    cmd: web-test\n    when: [\"run-web\"]\n  - push: [\"$Registry/web:$ID\"]\n    when: [\"func-tests\"]"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Os passos rodam na ordem do arquivo, um de cada vez, porque `when` é ignorado em `az acr run`"
+      },
+      {
+        "id": "b",
+        "text": "As duas builds começam ao mesmo tempo (`when: [\"-\"]`) e o `push` só executa depois do passo `func-tests`"
+      },
+      {
+        "id": "c",
+        "text": "O `push` roda em paralelo com as builds, porque não tem `id`"
+      },
+      {
+        "id": "d",
+        "text": "O passo `func-tests` roda antes de `run-web`, porque `cmd` tem prioridade sobre `build`"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "`when: [\"-\"]` significa \"sem dependência\": os dois `build` iniciam imediatamente e em paralelo. Os demais passos esperam os `id` listados em `when`; portanto o `push` só roda depois de `func-tests`, que depende de `run-web`, que depende de `build-web`. Sem `when`, um passo depende do anterior do arquivo.\n\n- **a** `when` é respeitado, e é o que habilita a execução paralela.\n- **c** o `push` declara `when: [\"func-tests\"]`; ter `id` ou não é irrelevante.\n- **d** a ordem vem das dependências em `when`, não do tipo do passo.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-registry/container-registry-tasks-reference-yaml"
+    ]
+  },
+  {
+    "id": "d1-acr-007",
+    "domain": "D1",
+    "topic": "D1-1",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre a geo-replicação no Azure Container Registry, indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "A geo-replicação exige o SKU Premium"
+      },
+      {
+        "id": "b",
+        "text": "Todas as réplicas aceitam push, pull e exclusão (modelo ativo-ativo)"
+      },
+      {
+        "id": "c",
+        "text": "Uma imagem enviada a uma réplica fica imediatamente disponível para pull em todas as outras"
+      },
+      {
+        "id": "d",
+        "text": "Cada região replicada exige credenciais e atribuições de função próprias"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "- **a** Sim. Geo-replicação é recurso do Premium.\n- **b** Sim. O modelo é ativo-ativo: dá para enviar, puxar e excluir em qualquer réplica.\n- **c** Não. A replicação tem consistência **eventual**; um pull imediato em outra região após o push pode falhar com `manifest unknown` até a replicação terminar.\n- **d** Não. Você gerencia um único registro, com um só conjunto de credenciais, funções e regras de rede para todas as réplicas.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-registry/container-registry-geo-replication",
+      "https://learn.microsoft.com/azure/container-registry/container-registry-skus"
+    ]
+  },
+  {
+    "id": "d1-acr-008",
+    "domain": "D1",
+    "topic": "D1-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Você precisa copiar a imagem **multi-arquitetura** `nginx:latest` do Docker Hub para o registro `contosoacr`, **sem Docker instalado**, preservando todas as arquiteturas do manifest list.\n\nQual comando atende ao requisito?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`az acr build --registry contosoacr --image nginx:latest docker.io/library/nginx`"
+      },
+      {
+        "id": "b",
+        "text": "`docker pull nginx:latest`, `docker tag` e `docker push` para `contosoacr.azurecr.io/nginx:latest`"
+      },
+      {
+        "id": "c",
+        "text": "`az acr import --name contosoacr --source docker.io/library/nginx:latest --image nginx:latest`"
+      },
+      {
+        "id": "d",
+        "text": "`az acr replication create --registry contosoacr --location eastus`"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "`az acr import` copia imagens (ou artefatos OCI) de outro registro, público ou privado, sem Docker local; em imagens multi-arquitetura, todas as plataformas do manifest list são copiadas.\n\n- **a** `az acr build` constrói a partir de um contexto com Dockerfile; um nome de imagem não é contexto de build.\n- **b** exige Docker e copia apenas a plataforma local.\n- **d** cria uma réplica geográfica do próprio registro; não traz imagens externas.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-registry/container-registry-import-images"
+    ]
+  },
+  {
+    "id": "d1-acr-009",
+    "domain": "D1",
+    "topic": "D1-1",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Um recurso do Azure precisa fazer pull de imagens do ACR de forma **não supervisionada**, com controle de acesso por função (RBAC) e **sem armazenar senhas**.\n\nQuais **duas** ações atendem ao requisito?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Habilitar uma identidade gerenciada no recurso"
+      },
+      {
+        "id": "b",
+        "text": "Atribuir a função `AcrPull` à identidade gerenciada, no escopo do registro"
+      },
+      {
+        "id": "c",
+        "text": "Habilitar a conta de administrador do ACR e guardar a senha nas configurações do recurso"
+      },
+      {
+        "id": "d",
+        "text": "Executar `az acr login` na máquina do desenvolvedor antes de cada implantação"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "A identidade gerenciada é o método indicado para pull não supervisionado a partir de serviços do Azure, e usa RBAC: o principal da identidade recebe `AcrPull` no registro.\n\n- **c** a conta de administrador não usa RBAC (sempre tem push e pull), é uma conta única por registro e não é recomendada fora de testes.\n- **d** `az acr login` usa a identidade individual de quem executa, interativa, com token válido por 3 horas.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-registry/container-registry-authentication"
+    ]
+  },
+  {
+    "id": "d1-appsvc-001",
+    "domain": "D1",
+    "topic": "D1-2",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "O contêiner personalizado de um Web App escuta na porta **8000**. Mesmo depois do comando abaixo, o App Service continua tentando a porta 80 e o app não responde.\n\nQual é o problema?",
+    "code": {
+      "lang": "bash",
+      "source": "az webapp config appsettings set \\\n  --resource-group rg-shop --name shop-api \\\n  --settings WEBSITE_PORT=8000"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "O valor precisa estar entre aspas duplas"
+      },
+      {
+        "id": "b",
+        "text": "O nome da configuração é `WEBSITES_PORT` (com S); `WEBSITE_PORT` não é reconhecido"
+      },
+      {
+        "id": "c",
+        "text": "A porta só pode ser alterada pelo `EXPOSE` do Dockerfile"
+      },
+      {
+        "id": "d",
+        "text": "O App Service só suporta contêineres que escutam na porta 80"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "Por padrão o App Service assume que o contêiner escuta na porta 80. Para outra porta, defina o app setting **`WEBSITES_PORT`** (o contêiner pode expor apenas uma porta para HTTP). O comando usou `WEBSITE_PORT`, que não tem efeito.\n\n- **a** as aspas não mudam o resultado.\n- **c** o `EXPOSE` não define a porta usada pelo App Service.\n- **d** outras portas são suportadas via `WEBSITES_PORT`.",
+    "references": [
+      "https://learn.microsoft.com/azure/app-service/configure-custom-container"
+    ]
+  },
+  {
+    "id": "d1-appsvc-002",
+    "domain": "D1",
+    "topic": "D1-2",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "O código abaixo roda em um contêiner implantado no Azure App Service. A equipe quer fornecer o valor de `DB_HOST` **sem reconstruir a imagem**.\n\nComo fazer isso?",
+    "code": {
+      "lang": "python",
+      "source": "import os\nfrom flask import Flask\n\napp = Flask(__name__)\nDB_HOST = os.environ[\"DB_HOST\"]"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Criar um app setting chamado `DB_HOST`; o App Service o injeta como variável de ambiente no contêiner"
+      },
+      {
+        "id": "b",
+        "text": "Editar o Dockerfile com `ENV DB_HOST=...` e reconstruir a imagem a cada ambiente"
+      },
+      {
+        "id": "c",
+        "text": "Gravar o valor em um arquivo em `/home` e lê-lo na inicialização"
+      },
+      {
+        "id": "d",
+        "text": "Definir a variável apenas na sessão SSH do Kudu, com `export DB_HOST=...`"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "Os **app settings** do App Service são injetados automaticamente como variáveis de ambiente no processo do contêiner. Basta definir `DB_HOST` com `az webapp config appsettings set` (ou no portal); dá para conferir os valores em `https://<app>.scm.azurewebsites.net/Env`.\n\n- **b** obriga a reconstruir a imagem e mistura configuração com artefato.\n- **c** não é o mecanismo de configuração do App Service e depende de armazenamento persistente.\n- **d** variáveis exportadas numa sessão SSH não persistem nem valem para o processo da aplicação.",
+    "references": [
+      "https://learn.microsoft.com/azure/app-service/configure-custom-container"
+    ]
+  },
+  {
+    "id": "d1-appsvc-003",
+    "domain": "D1",
+    "topic": "D1-2",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Um Web App com contêiner deve ler a senha do SQL por meio de uma **referência do Key Vault** (veja o app setting abaixo), sem alterar código. O cofre usa o modelo de permissões **Azure RBAC**.\n\nQuais **duas** ações são necessárias para a referência ser resolvida?",
+    "code": {
+      "lang": "bash",
+      "source": "az webapp config appsettings set \\\n  --resource-group rg-shop --name shop-api \\\n  --settings SQL_PASSWORD=\"@Microsoft.KeyVault(VaultName=kv-shop;SecretName=sql-password)\""
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Habilitar uma identidade gerenciada no app (por padrão, a atribuída ao sistema)"
+      },
+      {
+        "id": "b",
+        "text": "Atribuir à identidade a função **Key Vault Secrets User** no cofre"
+      },
+      {
+        "id": "c",
+        "text": "Atribuir à identidade a função `AcrPull` no escopo do cofre"
+      },
+      {
+        "id": "d",
+        "text": "Definir o app setting `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true`"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "As referências do Key Vault usam a identidade gerenciada do app (a atribuída ao sistema por padrão, ou uma atribuída ao usuário indicada por `keyVaultReferenceIdentity`). Em cofres com RBAC, a identidade precisa de **Key Vault Secrets User**; em cofres com access policy, da permissão **Get** em segredos. O app continua lendo `SQL_PASSWORD` como qualquer variável de ambiente.\n\n- **c** `AcrPull` é a função de pull do ACR e não concede leitura de segredos.\n- **d** controla armazenamento persistente, sem relação com a resolução da referência.\n\nSe a referência não for resolvida, o app recebe a própria string `@Microsoft.KeyVault(...)` como valor.",
+    "references": [
+      "https://learn.microsoft.com/azure/app-service/app-service-key-vault-references"
+    ]
+  },
+  {
+    "id": "d1-appsvc-004",
+    "domain": "D1",
+    "topic": "D1-2",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Um Web App com contêiner personalizado deve fazer pull de imagens do Azure Container Registry usando a **identidade gerenciada atribuída ao sistema**.\n\nColoque as ações na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Configurar o app para usar a identidade no pull: `az webapp config set --generic-configurations '{\"acrUseManagedIdentityCreds\": true}'`"
+      },
+      {
+        "id": "b",
+        "text": "Habilitar a identidade do app com `az webapp identity assign`"
+      },
+      {
+        "id": "c",
+        "text": "Conceder a função `AcrPull` ao principal da identidade, com escopo no registro (`az role assignment create`)"
+      }
+    ],
+    "answer": [
+      "b",
+      "c",
+      "a"
+    ],
+    "explanation": "Ordem: **b** a identidade precisa existir para ter um `principalId`; **c** esse principal recebe `AcrPull` no registro; **a** por fim o app é configurado com `acrUseManagedIdentityCreds` para usar a identidade nos pulls (é a ordem da documentação; ativar o uso da identidade antes da permissão faria o pull seguinte falhar por falta de autorização). Se usar uma identidade atribuída ao usuário, também se informa o client ID em `acrUserManagedIdentityID`. O registro também precisa aceitar tokens com audiência ARM (`az acr config authentication-as-arm`), senão o pull falha com erro de token.",
+    "references": [
+      "https://learn.microsoft.com/azure/app-service/configure-custom-container"
+    ]
+  },
+  {
+    "id": "d1-appsvc-005",
+    "domain": "D1",
+    "topic": "D1-2",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um contêiner **Linux** personalizado grava uploads em `/home/uploads`. Depois de um reinício do app, os arquivos somem, e as instâncias de um app escalado para fora não os compartilham.\n\nQual configuração resolve?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Escrever em `/tmp` em vez de `/home`"
+      },
+      {
+        "id": "b",
+        "text": "Aumentar o número de instâncias do plano"
+      },
+      {
+        "id": "c",
+        "text": "Definir o app setting `WEBSITES_ENABLE_APP_SERVICE_STORAGE=false`"
+      },
+      {
+        "id": "d",
+        "text": "Definir o app setting `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true`"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "Em contêineres Linux personalizados o armazenamento persistente vem **desabilitado** por padrão. Com `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true`, o conteúdo de `/home` persiste entre reinícios e é compartilhado entre todas as instâncias. (Alternativa: montar um caminho do Azure Storage.)\n\n- **a** `/tmp` não é persistente.\n- **b** mais instâncias não persistem nada.\n- **c** `false` mantém o comportamento atual (é o padrão no Linux; em Windows o padrão é habilitado).",
+    "references": [
+      "https://learn.microsoft.com/azure/app-service/configure-custom-container"
+    ]
+  },
+  {
+    "id": "d1-appsvc-006",
+    "domain": "D1",
+    "topic": "D1-2",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Um app setting usa a referência `@Microsoft.KeyVault(SecretUri=https://kv-shop.vault.azure.net/secrets/sql-password)`, **sem versão**. O segredo foi rotacionado e uma nova versão foi criada no Key Vault.\n\nQual é o comportamento do App Service?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Só usa a nova versão depois que uma nova imagem do contêiner for implantada"
+      },
+      {
+        "id": "b",
+        "text": "O Key Vault envia a nova versão ao app imediatamente (push)"
+      },
+      {
+        "id": "c",
+        "text": "O App Service mantém o valor em cache e rebusca a cada 24 horas; qualquer alteração de configuração do app reinicia e rebusca na hora"
+      },
+      {
+        "id": "d",
+        "text": "O valor fica fixo na versão existente quando a referência foi criada"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "Sem versão na referência, o app usa a versão mais recente e é atualizado automaticamente em até **24 horas**, porque o App Service guarda o valor em cache e o busca de novo a cada 24 h. Qualquer mudança de configuração do app causa reinício e nova busca imediata de todas as referências (há também uma API de refresh).\n\n- **a** não é preciso reimplantar a imagem.\n- **b** não há push do Key Vault.\n- **d** isso só acontece se a referência fixar uma versão no `SecretUri`.",
+    "references": [
+      "https://learn.microsoft.com/azure/app-service/app-service-key-vault-references"
+    ]
+  },
+  {
+    "id": "d1-appsvc-007",
+    "domain": "D1",
+    "topic": "D1-2",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "A equipe executou o comando abaixo para acompanhar a saída de um contêiner Linux no App Service, mas **nenhum log** aparece.\n\nO que falta?",
+    "code": {
+      "lang": "bash",
+      "source": "az webapp log tail --name shop-api --resource-group rg-shop"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Habilitar o log do contêiner com `az webapp log config --docker-container-logging filesystem`"
+      },
+      {
+        "id": "b",
+        "text": "Habilitar a conta de administrador do ACR"
+      },
+      {
+        "id": "c",
+        "text": "Definir o app setting `WEBSITES_PORT`"
+      },
+      {
+        "id": "d",
+        "text": "Instalar um servidor SSH na imagem"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "Os logs do console do contêiner só ficam disponíveis depois de ativar o log do contêiner: `az webapp log config --name <app> --resource-group <rg> --docker-container-logging filesystem`. Em seguida, `az webapp log tail` exibe o fluxo (se não aparecer de imediato, aguarde cerca de 30 segundos).\n\n- **b** não tem relação com logs.\n- **c** define a porta do contêiner, não o log.\n- **d** o SSH serve para acesso interativo, não para o fluxo de logs.",
+    "references": [
+      "https://learn.microsoft.com/azure/app-service/configure-custom-container"
+    ]
   },
   {
     "id": "d1-aca-001",
@@ -24,13 +567,860 @@
     "difficulty": 2,
     "stem": "Um worker no Azure Container Apps consome mensagens de uma fila do Azure Service Bus. Ele deve **escalar conforme o tamanho da fila** e **não manter réplicas rodando** quando a fila estiver vazia, para reduzir custo.\n\nO que você configura?",
     "options": [
-      { "id": "a", "text": "Uma regra de escala HTTP com `minReplicas: 0`" },
-      { "id": "b", "text": "Uma regra de escala personalizada do tipo `azure-servicebus` (KEDA), com o nome da fila e o número de mensagens por réplica, e `minReplicas: 0`" },
-      { "id": "c", "text": "Uma regra de escala de CPU com `minReplicas: 0`" },
-      { "id": "d", "text": "Modo de múltiplas revisões, com divisão de tráfego entre duas revisões" }
+      {
+        "id": "a",
+        "text": "Uma regra de escala HTTP com `minReplicas: 0`"
+      },
+      {
+        "id": "b",
+        "text": "Uma regra de escala personalizada do tipo `azure-servicebus` (KEDA), com o nome da fila e o número de mensagens por réplica, e `minReplicas: 0`"
+      },
+      {
+        "id": "c",
+        "text": "Uma regra de escala de CPU com `minReplicas: 0`"
+      },
+      {
+        "id": "d",
+        "text": "Modo de múltiplas revisões, com divisão de tráfego entre duas revisões"
+      }
     ],
-    "answer": ["b"],
-    "explanation": "O Container Apps usa scalers do KEDA nas regras personalizadas. O scaler `azure-servicebus` lê o comprimento da fila e escala de 0 a N réplicas; com `minReplicas: 0` o app vai a zero quando não há mensagens.\n\n- **a** escala por requisições HTTP simultâneas; um worker de fila não recebe tráfego HTTP.\n- **c** regras de CPU e memória não conseguem escalar para zero.\n- **d** revisões controlam versões e divisão de tráfego, não escala.",
-    "references": ["https://learn.microsoft.com/azure/container-apps/scale-app"]
+    "answer": [
+      "b"
+    ],
+    "explanation": "O Container Apps usa scalers do KEDA nas regras personalizadas. O scaler `azure-servicebus` lê o comprimento da fila e escala de 0 a N réplicas; com `minReplicas: 0` o app vai a zero quando não há mensagens.\n\n- **a** escala por requisições HTTP simultâneas; um worker de fila não recebe tráfego HTTP.\n- **c** regras de CPU e memória não permitem escalar para zero (a documentação do Container Apps avisa que \"CPU and memory scaling don't allow your container app to scale to zero\") e também não refletem o tamanho da fila.\n- **d** revisões controlam versões e divisão de tráfego, não escala.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-apps/scale-app",
+      "https://learn.microsoft.com/azure/container-apps/tutorial-scaling"
+    ]
+  },
+  {
+    "id": "d1-aca-002",
+    "domain": "D1",
+    "topic": "D1-3",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Um Azure Container App está no modo de revisão única. Quais **duas** alterações abaixo criam uma **nova revisão** (mudanças com escopo de revisão)?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Trocar a imagem do contêiner"
+      },
+      {
+        "id": "b",
+        "text": "Alterar as regras de escala"
+      },
+      {
+        "id": "c",
+        "text": "Alterar a divisão de tráfego entre revisões"
+      },
+      {
+        "id": "d",
+        "text": "Atualizar o valor de um segredo"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "Mudanças em `properties.template` têm escopo de **revisão** e geram uma nova revisão: nome (sufixo) da revisão, configuração e imagem dos contêineres e **regras de escala**.\n\n- **c** divisão de tráfego (ingress) é configuração de **aplicação** (`properties.configuration`): vale para todas as revisões e não cria revisão.\n- **d** valores de segredos também são de escopo de aplicação; as revisões em execução precisam ser reiniciadas para enxergar o novo valor.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-apps/revisions"
+    ]
+  },
+  {
+    "id": "d1-aca-003",
+    "domain": "D1",
+    "topic": "D1-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Em um Container App, a variável `ConnectionString` aponta para o segredo `queue-cs` (`ConnectionString=secretref:queue-cs`). Depois de executar `az containerapp secret set --name orders --resource-group rg-app --secrets queue-cs=<novo-valor>`, as réplicas continuam usando o valor antigo.\n\nO que fazer?",
+    "code": {
+      "lang": "csharp",
+      "source": "var connectionString = Environment.GetEnvironmentVariable(\"ConnectionString\");\nvar client = new QueueClient(connectionString, \"orders\");"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Reiniciar a revisão ativa (`az containerapp revision restart`) ou implantar uma nova revisão"
+      },
+      {
+        "id": "b",
+        "text": "Nada: o novo valor chega às réplicas em execução em poucos segundos"
+      },
+      {
+        "id": "c",
+        "text": "Trocar o modo de revisão para `multiple`, o que recarrega os segredos"
+      },
+      {
+        "id": "d",
+        "text": "Excluir e recriar o ambiente do Container Apps"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "Segredos têm escopo de aplicação: alterá-los **não cria revisão** nem atualiza as réplicas em execução. Para o contêiner enxergar o novo valor, reinicie a revisão ou implante uma nova. O código acima lê a variável de ambiente uma vez, na inicialização.\n\n- **b** a atualização não é automática para revisões em execução.\n- **c** alterar o modo de revisão não cria revisão nem recarrega segredos.\n- **d** é desnecessário e destrutivo.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-apps/manage-secrets",
+      "https://learn.microsoft.com/azure/container-apps/revisions-manage"
+    ]
+  },
+  {
+    "id": "d1-aca-004",
+    "domain": "D1",
+    "topic": "D1-3",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Um Container App `shop` está em modo de **revisão única**, com a revisão v1 recebendo 100% do tráfego. Você vai criar a v2, enviar a ela **20% do tráfego** (canary) e, depois de validar, concluir a migração.\n\nColoque as ações na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Dividir o tráfego entre as revisões: v1 com 80% e v2 com 20% (`az containerapp ingress traffic set --revision-weight`)"
+      },
+      {
+        "id": "b",
+        "text": "Depois de validar, direcionar 100% do tráfego para a v2"
+      },
+      {
+        "id": "c",
+        "text": "Mudar o modo de revisão para `multiple` (`az containerapp revision set-mode --mode multiple`)"
+      },
+      {
+        "id": "d",
+        "text": "Criar a revisão v2 com `az containerapp update --revision-suffix v2 --image ...`"
+      }
+    ],
+    "answer": [
+      "c",
+      "d",
+      "a",
+      "b"
+    ],
+    "explanation": "Ordem: **c** a divisão de tráfego entre revisões exige o modo `multiple`; **d** a atualização com mudança de escopo de revisão (nova imagem) cria a revisão v2, e o sufixo dá nome previsível a ela; **a** o canary 80/20 é uma regra de divisão de tráfego (escopo de aplicação); **b** com a v2 validada, o peso vai a 100%. Atenção: no modo `multiple`, por padrão o tráfego vai para a última revisão pronta; por isso a regra 80/20 deve ser aplicada logo após a criação da v2 (em produção, fixe antes o peso da v1).",
+    "references": [
+      "https://learn.microsoft.com/azure/container-apps/revisions-manage",
+      "https://learn.microsoft.com/azure/container-apps/revisions"
+    ]
+  },
+  {
+    "id": "d1-aca-005",
+    "domain": "D1",
+    "topic": "D1-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um Container App está no **modo de revisão única**. Você implanta uma nova imagem com um defeito: as réplicas da nova revisão não passam nos probes de inicialização.\n\nO que acontece com o tráfego?",
+    "options": [
+      {
+        "id": "a",
+        "text": "100% do tráfego vai imediatamente para a nova revisão"
+      },
+      {
+        "id": "b",
+        "text": "O tráfego é dividido 50/50 entre a revisão antiga e a nova"
+      },
+      {
+        "id": "c",
+        "text": "O app fica fora do ar até a imagem ser corrigida"
+      },
+      {
+        "id": "d",
+        "text": "O tráfego continua 100% na revisão anterior, pois a nova só recebe tráfego depois de pronta"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "No modo de revisão única, o Container Apps garante implantação sem downtime: a revisão atual **só é desativada quando a nova está pronta** (provisionada, escalada para o número de réplicas anterior e com startup/readiness probes aprovados). Se a atualização falha, o tráfego permanece na revisão antiga.\n\n- **a** e **b** a nova revisão não recebe tráfego antes de ficar pronta.\n- **c** o app antigo segue atendendo.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-apps/revisions"
+    ]
+  },
+  {
+    "id": "d1-aca-006",
+    "domain": "D1",
+    "topic": "D1-3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "O worker abaixo foi criado **sem ingress** e sem nenhuma regra de escala. Ele fica em zero réplicas e nunca processa nada.\n\nPor quê, e como corrigir?",
+    "code": {
+      "lang": "bash",
+      "source": "az containerapp create \\\n  --name queue-worker --resource-group rg-app \\\n  --environment env-app \\\n  --image contosoacr.azurecr.io/worker:1.0 \\\n  --registry-server contosoacr.azurecr.io"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Falta `--max-replicas`; sem ele nenhuma réplica pode ser criada"
+      },
+      {
+        "id": "b",
+        "text": "Container Apps exige o modo de revisão múltipla para executar workers"
+      },
+      {
+        "id": "c",
+        "text": "Sem ingress e sem regra de escala, o app escala a zero e nada o inicia de novo; defina `--min-replicas 1` ou uma regra de escala (por exemplo, KEDA)"
+      },
+      {
+        "id": "d",
+        "text": "Container Apps não suporta contêineres sem ingress"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "Sem regra de escala, vale a regra HTTP padrão (mínimo 0, máximo 10). Sem ingress, não chega tráfego HTTP para acioná-la; a documentação alerta que o app escala a zero e não tem como reiniciar. Solução: `minReplicas` 1 ou mais, ou uma regra de escala adequada (fila, evento etc.).\n\n- **a** o máximo padrão é 10 réplicas.\n- **b** o modo de revisão não tem relação com isso (regras não HTTP funcionam em modo de revisão única).\n- **d** workers sem ingress são um cenário suportado.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-apps/scale-app"
+    ]
+  },
+  {
+    "id": "d1-aca-007",
+    "domain": "D1",
+    "topic": "D1-3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Um worker escala com uma regra KEDA do tipo `azure-queue`. A equipe não quer guardar a chave da conta de armazenamento em segredos.\n\nQual é o papel de `--scale-rule-identity` no comando abaixo?",
+    "code": {
+      "lang": "bash",
+      "source": "az containerapp create \\\n  --resource-group rg-app --name worker \\\n  --environment env-app \\\n  --image contosoacr.azurecr.io/worker:1.0 \\\n  --user-assigned <USER_ASSIGNED_IDENTITY_ID> \\\n  --scale-rule-name azure-queue \\\n  --scale-rule-type azure-queue \\\n  --scale-rule-metadata \"accountName=stworker\" \"queueName=jobs\" \"queueLength=5\" \\\n  --scale-rule-identity <USER_ASSIGNED_IDENTITY_ID>"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Define a identidade usada pelo contêiner para fazer pull da imagem do ACR"
+      },
+      {
+        "id": "b",
+        "text": "Autentica o scaler do KEDA na conta de armazenamento com a identidade gerenciada, sem connection string em segredo"
+      },
+      {
+        "id": "c",
+        "text": "Cria automaticamente um segredo com a chave da conta de armazenamento"
+      },
+      {
+        "id": "d",
+        "text": "Habilita a autenticação do ingress com Microsoft Entra ID"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "Regras de escala para recursos do Azure (Queue Storage, Service Bus, Event Hubs) aceitam **identidade gerenciada**: o scaler usa a identidade indicada para ler o tamanho da fila, e dispensa segredos com chaves ou connection strings (a identidade precisa de permissão de leitura na fila). A alternativa é `--scale-rule-auth` com `secretref`.\n\n- **a** o pull da imagem usa a configuração de registro do app, não a regra de escala.\n- **c** o contrário do objetivo: a ideia é não ter esse segredo.\n- **d** a autenticação do ingress é outro recurso.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-apps/scale-app"
+    ]
+  },
+  {
+    "id": "d1-aca-008",
+    "domain": "D1",
+    "topic": "D1-3",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Sobre regras de escala personalizadas (KEDA) no Azure Container Apps, quais **duas** afirmações são verdadeiras?",
+    "options": [
+      {
+        "id": "a",
+        "text": "O intervalo de polling padrão é de 30 segundos"
+      },
+      {
+        "id": "b",
+        "text": "O período de cooldown padrão (300 segundos) só vale ao reduzir da última réplica para zero"
+      },
+      {
+        "id": "c",
+        "text": "As regras de escala HTTP e TCP também usam o intervalo de polling de 30 segundos"
+      },
+      {
+        "id": "d",
+        "text": "Com várias regras, o app só escala quando todas as condições forem atendidas"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "- **a** Verdadeira: polling padrão de 30 s.\n- **b** Verdadeira: o cooldown (300 s) só tem efeito na redução da última réplica para 0; não afeta a remoção das demais.\n- **c** Falsa: o intervalo de polling não se aplica às regras HTTP e TCP.\n- **d** Falsa: com mais de uma regra, o app começa a escalar assim que a primeira condição de qualquer regra for atendida.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-apps/scale-app"
+    ]
+  },
+  {
+    "id": "d1-aca-009",
+    "domain": "D1",
+    "topic": "D1-3",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre revisões no Azure Container Apps, indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "Um rótulo (label) só pode estar atribuído a uma revisão por vez"
+      },
+      {
+        "id": "b",
+        "text": "Mudar o modo de revisão (`single` para `multiple`) cria uma nova revisão"
+      },
+      {
+        "id": "c",
+        "text": "Os valores dos segredos são uma mudança de escopo de aplicação e não geram revisão"
+      },
+      {
+        "id": "d",
+        "text": "Alterar as regras de escala é uma mudança de escopo de aplicação"
+      }
+    ],
+    "answer": [
+      "a",
+      "c"
+    ],
+    "explanation": "- **a** Sim. Um rótulo aponta para uma revisão; mover o rótulo mantém a mesma URL.\n- **b** Não. Alterar o modo de revisão não cria revisão (é configuração de aplicação).\n- **c** Sim. Segredos ficam em `properties.configuration`; é preciso reiniciar as revisões para que enxerguem novos valores.\n- **d** Não. Regras de escala ficam em `properties.template`: alterá-las cria uma nova revisão.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-apps/revisions",
+      "https://learn.microsoft.com/azure/container-apps/revisions-manage",
+      "https://learn.microsoft.com/azure/container-apps/manage-secrets"
+    ]
+  },
+  {
+    "id": "d1-aks-001",
+    "domain": "D1",
+    "topic": "D1-4",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Os pods `web` estão em execução, mas a aplicação não é acessível pela internet. A equipe quer um **IP público** fornecido pelo Azure Load Balancer, sem instalar um ingress controller.\n\nQual alteração no manifesto resolve?",
+    "code": {
+      "lang": "yaml",
+      "source": "apiVersion: v1\nkind: Service\nmetadata:\n  name: web\nspec:\n  type: ClusterIP\n  selector:\n    app: web\n  ports:\n    - port: 80\n      targetPort: 8080"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Trocar para `type: NodePort`"
+      },
+      {
+        "id": "b",
+        "text": "Trocar `targetPort` para `80`"
+      },
+      {
+        "id": "c",
+        "text": "Trocar para `type: LoadBalancer`"
+      },
+      {
+        "id": "d",
+        "text": "Trocar para `type: ExternalName`"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "Um Service **LoadBalancer** no AKS provisiona um balanceador do Azure com IP público e encaminha para os pods do `selector`. `ClusterIP` só é alcançável dentro do cluster.\n\n- **a** `NodePort` expõe uma porta nos nós, não um IP de load balancer.\n- **b** `targetPort` é a porta do contêiner e não muda a exposição externa.\n- **d** `ExternalName` mapeia o Service para um nome DNS externo.",
+    "references": [
+      "https://learn.microsoft.com/azure/aks/concepts-network-services",
+      "https://learn.microsoft.com/azure/aks/learn/quick-kubernetes-deploy-cli"
+    ]
+  },
+  {
+    "id": "d1-aks-002",
+    "domain": "D1",
+    "topic": "D1-4",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Em um cluster AKS novo, os pods que usam imagens do registro privado `contosoacr` ficam em `ImagePullBackOff` com erro de autorização (401).\n\nQual comando concede ao cluster acesso de pull ao registro?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`az aks update --name aks1 --resource-group rg-aks --attach-acr contosoacr`"
+      },
+      {
+        "id": "b",
+        "text": "`az acr update --name contosoacr --admin-enabled true`"
+      },
+      {
+        "id": "c",
+        "text": "`az aks get-credentials --name aks1 --resource-group rg-aks`"
+      },
+      {
+        "id": "d",
+        "text": "`az acr login --name contosoacr` na máquina do desenvolvedor"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "`az aks update --attach-acr` atribui a função **AcrPull** à identidade gerenciada do kubelet (pool de nós) no registro indicado; quem executa precisa de permissão para criar a atribuição (por exemplo, Owner). Pode ser feito também em `az aks create --attach-acr`.\n\n- **b** habilitar o administrador não configura o cluster para usar credencial alguma.\n- **c** apenas baixa o kubeconfig.\n- **d** autentica o Docker local, não os nós do cluster.",
+    "references": [
+      "https://learn.microsoft.com/azure/aks/cluster-container-registry-integration"
+    ]
+  },
+  {
+    "id": "d1-aks-003",
+    "domain": "D1",
+    "topic": "D1-4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A API abaixo leva até 120 segundos para inicializar. O contêiner é reiniciado repetidamente antes de ficar pronto. A equipe quer corrigir sem atrasar a detecção de falhas depois que o app já está no ar.\n\nQual é a melhor correção?",
+    "code": {
+      "lang": "yaml",
+      "source": "containers:\n  - name: api\n    image: contosoacr.azurecr.io/api:1.0.0\n    livenessProbe:\n      httpGet:\n        path: /healthz\n        port: 8080\n      periodSeconds: 10\n      failureThreshold: 3"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Aumentar o número de `replicas` do Deployment"
+      },
+      {
+        "id": "b",
+        "text": "Trocar o `livenessProbe` por um `readinessProbe`"
+      },
+      {
+        "id": "c",
+        "text": "Aumentar `resources.limits.memory`"
+      },
+      {
+        "id": "d",
+        "text": "Adicionar um `startupProbe` (por exemplo, `periodSeconds: 5` e `failureThreshold: 30`), que adia as demais probes até a inicialização terminar"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "O `livenessProbe` começa a valer logo e, depois de 3 falhas (30 s), o kubelet reinicia o contêiner. O **startupProbe** protege apps de inicialização lenta: enquanto ele não tiver sucesso, liveness e readiness ficam desabilitados; com 30 tentativas a cada 5 s o app ganha 150 s. Depois, o liveness volta a detectar falhas rapidamente.\n\n- **a** mais réplicas reiniciariam igualmente.\n- **b** readiness só tira o pod do Service, e o app perderia a detecção de travamentos.\n- **c** o problema é tempo de inicialização, não memória.",
+    "references": [
+      "https://learn.microsoft.com/azure/aks/best-practices-app-cluster-reliability"
+    ]
+  },
+  {
+    "id": "d1-aks-004",
+    "domain": "D1",
+    "topic": "D1-4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "O HPA abaixo não escala, e `kubectl get hpa web` mostra `<unknown>/50%` em TARGETS. O metrics-server está funcionando (`kubectl top pods` retorna valores de CPU).\n\nQual é a causa?",
+    "code": {
+      "lang": "yaml",
+      "source": "apiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: web\nspec:\n  scaleTargetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: web\n  minReplicas: 2\n  maxReplicas: 10\n  metrics:\n    - type: Resource\n      resource:\n        name: cpu\n        target:\n          type: Utilization\n          averageUtilization: 50"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "`maxReplicas` está alto demais para o cluster"
+      },
+      {
+        "id": "b",
+        "text": "Os contêineres do Deployment não definem `resources.requests.cpu`, a base para calcular a utilização"
+      },
+      {
+        "id": "c",
+        "text": "O HPA exige que o Service seja do tipo LoadBalancer"
+      },
+      {
+        "id": "d",
+        "text": "`minReplicas` precisa ser 1"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "A meta `Utilization` é um percentual **do request** de CPU dos pods. Sem `resources.requests.cpu` nos contêineres, o HPA não consegue calcular o uso e mostra `<unknown>`; a documentação do AKS exige CPU requests definidos para usar o HPA. Como o metrics-server já responde, a causa é a falta de requests.\n\n- **a** e **d** são valores válidos de limites.\n- **c** o HPA escala o Deployment independentemente do tipo de Service.",
+    "references": [
+      "https://learn.microsoft.com/azure/aks/tutorial-kubernetes-scale",
+      "https://learn.microsoft.com/azure/aks/best-practices-app-cluster-reliability"
+    ]
+  },
+  {
+    "id": "d1-aks-005",
+    "domain": "D1",
+    "topic": "D1-4",
+    "type": "ordering",
+    "difficulty": 1,
+    "stem": "Você aplica uma nova versão do Deployment `web`, mas o rollout não conclui.\n\nColoque as ações na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "`kubectl rollout undo deployment/web`"
+      },
+      {
+        "id": "b",
+        "text": "`kubectl apply -f deployment.yaml`"
+      },
+      {
+        "id": "c",
+        "text": "Confirmar com `kubectl rollout status deployment/web` que a reversão terminou"
+      },
+      {
+        "id": "d",
+        "text": "`kubectl rollout status deployment/web`, que fica esperando e indica que a nova versão não conclui"
+      }
+    ],
+    "answer": [
+      "b",
+      "d",
+      "a",
+      "c"
+    ],
+    "explanation": "Ordem: **b** `kubectl apply -f` envia o manifesto; **d** `rollout status` acompanha o progresso e mostra que a nova versão não fica pronta; **a** `rollout undo` volta o Deployment à revisão anterior; **c** um novo `rollout status` confirma que a versão anterior foi restabelecida.",
+    "references": [
+      "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+    ]
+  },
+  {
+    "id": "d1-aks-006",
+    "domain": "D1",
+    "topic": "D1-4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Depois de aplicar o manifesto abaixo, `kubectl get ingress web` mostra o recurso **sem endereço** e nada responde.\n\nQual é a causa?",
+    "code": {
+      "lang": "yaml",
+      "source": "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: web\nspec:\n  rules:\n    - host: shop.contoso.com\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: web\n                port:\n                  number: 80"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "`pathType: Prefix` não é válido em `networking.k8s.io/v1`"
+      },
+      {
+        "id": "b",
+        "text": "O Service `web` precisa ser do tipo LoadBalancer"
+      },
+      {
+        "id": "c",
+        "text": "O cluster não tem um ingress controller: o recurso Ingress só declara regras; é preciso instalar ou habilitar um controller (por exemplo, o complemento de app routing) e referenciar a classe dele em `ingressClassName`"
+      },
+      {
+        "id": "d",
+        "text": "Ingress só funciona no namespace `kube-system`"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "Um recurso **Ingress** é só a declaração de regras de roteamento; quem as executa é um **ingress controller**. No AKS, o complemento de app routing (`az aks approuting enable`) instala um controller NGINX gerenciado, e o Ingress deve usar a classe dele (`webapprouting.kubernetes.azure.com`). Observação: o suporte ao NGINX do app routing está em retirada (patches críticos só até novembro de 2026), e a documentação aponta o Gateway API / Application Gateway for Containers como caminho futuro; o conceito da questão (Ingress precisa de controller) não muda.\n\n- **a** `Prefix` é um `pathType` válido.\n- **b** com ingress controller, o Service de backend costuma ser `ClusterIP`.\n- **d** o Ingress pertence ao namespace do app.",
+    "references": [
+      "https://learn.microsoft.com/azure/aks/app-routing",
+      "https://learn.microsoft.com/azure/aks/concepts-network-services"
+    ]
+  },
+  {
+    "id": "d1-aks-007",
+    "domain": "D1",
+    "topic": "D1-4",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre probes e Services do Kubernetes no AKS, indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "Quando o `livenessProbe` falha, o kubelet reinicia o contêiner"
+      },
+      {
+        "id": "b",
+        "text": "Quando o `readinessProbe` falha, o contêiner é reiniciado"
+      },
+      {
+        "id": "c",
+        "text": "Enquanto o `startupProbe` não tiver sucesso, as probes de liveness e readiness ficam desabilitadas"
+      },
+      {
+        "id": "d",
+        "text": "Um Service `ClusterIP` pode ser acessado de fora do cluster por seu IP"
+      }
+    ],
+    "answer": [
+      "a",
+      "c"
+    ],
+    "explanation": "- **a** Sim. Falha de liveness leva à reinicialização do contêiner.\n- **b** Não. Falha de readiness retira o pod dos endpoints do Service, sem reiniciar.\n- **c** Sim. O startup probe adia liveness e readiness até ter sucesso.\n- **d** Não. `ClusterIP` só é alcançável dentro do cluster; para acesso externo usa-se LoadBalancer ou Ingress.",
+    "references": [
+      "https://learn.microsoft.com/azure/aks/best-practices-app-cluster-reliability",
+      "https://learn.microsoft.com/azure/aks/concepts-network-services"
+    ]
+  },
+  {
+    "id": "d1-aks-008",
+    "domain": "D1",
+    "topic": "D1-4",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Considere o bloco `resources` abaixo em um contêiner no AKS. Quais **duas** afirmações são verdadeiras?",
+    "code": {
+      "lang": "yaml",
+      "source": "resources:\n  requests:\n    cpu: 250m\n    memory: 256Mi\n  limits:\n    cpu: 500m\n    memory: 512Mi"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "O scheduler usa os `requests` (250m de CPU e 256Mi) para escolher o nó em que o pod será colocado"
+      },
+      {
+        "id": "b",
+        "text": "Se o contêiner ultrapassar o limite de memória de 512Mi, ele pode ser terminado por falta de memória (OOMKilled)"
+      },
+      {
+        "id": "c",
+        "text": "Se o contêiner ultrapassar o limite de CPU, o pod é encerrado"
+      },
+      {
+        "id": "d",
+        "text": "Requests e limits são ignorados quando não há HPA"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "- **a** Verdadeira: o kube-scheduler usa os requests para decidir em que nó colocar o pod.\n- **b** Verdadeira: o limite de memória é imposto por OOM kill; ao excedê-lo, o kernel pode terminar o contêiner (OOMKilled), que o kubelet reinicia.\n- **c** Falsa: o limite de CPU é imposto por **throttling** (estrangulamento), não por encerramento.\n- **d** Falsa: requests e limits valem sempre; o HPA só usa o request para calcular a utilização.\n\nA semântica de requests e limits é a do Kubernetes (kubernetes.io); a página de confiabilidade do AKS recomenda definir limites em todos os pods.",
+    "references": [
+      "https://learn.microsoft.com/azure/aks/best-practices-app-cluster-reliability",
+      "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+    ]
+  },
+  {
+    "id": "d1-mon-001",
+    "domain": "D1",
+    "topic": "D1-5",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "A revisão de um Azure Container App `orders` falha ao iniciar. Você quer ver, em tempo real no terminal, o stdout e stderr do contêiner.\n\nQual comando usar?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`az containerapp show --name orders --resource-group rg-app --query properties.template`"
+      },
+      {
+        "id": "b",
+        "text": "`az containerapp revision list --name orders --resource-group rg-app`"
+      },
+      {
+        "id": "c",
+        "text": "`az monitor log-analytics query` sobre a tabela de logs do ambiente, executado uma vez"
+      },
+      {
+        "id": "d",
+        "text": "`az containerapp logs show --name orders --resource-group rg-app --type console --follow`"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "`az containerapp logs show --type console --follow` transmite os **logs de console** (stdout/stderr dos contêineres) quase em tempo real; `--type system` mostra os logs do sistema.\n\n- **a** mostra a configuração, não logs.\n- **b** lista revisões e seus estados, sem saída do contêiner.\n- **c** consulta pontual ao Log Analytics, com atraso de ingestão; não é streaming.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-apps/log-streaming",
+      "https://learn.microsoft.com/azure/container-apps/logging"
+    ]
+  },
+  {
+    "id": "d1-mon-002",
+    "domain": "D1",
+    "topic": "D1-5",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A revisão `orders` do Container Apps falhou por não conseguir puxar a imagem. A consulta abaixo não retorna nenhuma linha.\n\nPor quê?",
+    "code": {
+      "lang": "kql",
+      "source": "ContainerAppConsoleLogs_CL\n| where ContainerAppName_s == \"orders\"\n| where Log_s contains \"ErrImagePull\"\n| project TimeGenerated, RevisionName_s, Log_s"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "O Log Analytics só mantém os logs mais recentes que 30 dias"
+      },
+      {
+        "id": "b",
+        "text": "Falhas de pull são eventos da plataforma, registrados nos logs de sistema (`ContainerAppSystemLogs_CL`); a tabela de console só traz stdout/stderr dos contêineres, que nem chegaram a iniciar"
+      },
+      {
+        "id": "c",
+        "text": "Falta trocar `contains` por `has_all`"
+      },
+      {
+        "id": "d",
+        "text": "`ContainerAppConsoleLogs_CL` só é preenchida quando os HTTP logs estão habilitados"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "Há três categorias de log: **console** (stdout e stderr dos contêineres), **sistema** (eventos do serviço, como \"Error provisioning revision ... ErrorCode: ErrImagePull\") e **HTTP** (opt-in). Como o contêiner nunca iniciou, não há saída de console; o erro está nos logs de sistema.\n\n- **a** não é a causa de uma consulta recente vir vazia.\n- **c** o operador não é o problema.\n- **d** os HTTP logs são outra categoria e não condicionam a tabela de console.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-apps/logging",
+      "https://learn.microsoft.com/azure/container-apps/log-monitoring"
+    ]
+  },
+  {
+    "id": "d1-mon-003",
+    "domain": "D1",
+    "topic": "D1-5",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Um pod do AKS está em `CrashLoopBackOff`. Quais **duas** ações ajudam a descobrir a causa?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`kubectl logs <pod> --previous`, para ver a saída da execução anterior do contêiner"
+      },
+      {
+        "id": "b",
+        "text": "`kubectl describe pod <pod>`, para ver motivo e código de saída do último término e os eventos"
+      },
+      {
+        "id": "c",
+        "text": "`kubectl scale deployment web --replicas=0`"
+      },
+      {
+        "id": "d",
+        "text": "`az aks update --attach-acr contosoacr`"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "No CrashLoopBackOff o contêiner inicia e termina repetidamente. `kubectl logs --previous` traz o log da instância que terminou; `kubectl describe pod` mostra o último estado (motivo, exit code, por exemplo OOMKilled) e os eventos.\n\n- **c** zerar réplicas remove o sintoma e o pod que se queria investigar.\n- **d** trata permissão de pull de imagem; aqui o contêiner chegou a iniciar.",
+    "references": [
+      "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+    ]
+  },
+  {
+    "id": "d1-mon-004",
+    "domain": "D1",
+    "topic": "D1-5",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Pods de um Deployment no AKS estão em `ImagePullBackOff`. A causa é a falta de permissão do cluster para puxar imagens do registro `contosoacr` (erro de autorização).\n\nColoque as ações de diagnóstico e correção na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Corrigir a causa, concedendo `AcrPull` ao cluster com `az aks update --attach-acr`, e validar o acesso com `az aks check-acr`"
+      },
+      {
+        "id": "b",
+        "text": "Reiniciar o Deployment com `kubectl rollout restart deployment/web` e confirmar que os pods ficam `Running`"
+      },
+      {
+        "id": "c",
+        "text": "`kubectl describe pod <pod>` e ler a seção Events para ver o erro de pull"
+      },
+      {
+        "id": "d",
+        "text": "`kubectl get pods` para identificar os pods com status `ImagePullBackOff`"
+      }
+    ],
+    "answer": [
+      "d",
+      "c",
+      "a",
+      "b"
+    ],
+    "explanation": "Ordem: **d** `get pods` localiza os pods com problema; **c** `describe pod` mostra nos Events o motivo (aqui, a autorização negada pelo registro; outras causas seriam tag inexistente ou rede); **a** corrige a causa (`--attach-acr` atribui `AcrPull` à identidade do kubelet) e valida com `az aks check-acr --name <aks> --resource-group <rg> --acr <registro>.azurecr.io`; **b** reinicia o rollout para os pods tentarem puxar a imagem novamente, sem esperar o backoff.",
+    "references": [
+      "https://learn.microsoft.com/azure/aks/cluster-container-registry-integration",
+      "https://learn.microsoft.com/cli/azure/aks#az-aks-check-acr"
+    ]
+  },
+  {
+    "id": "d1-mon-005",
+    "domain": "D1",
+    "topic": "D1-5",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre os logs do Azure Container Apps, indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "Os logs de console vêm de stdout e stderr dos contêineres do app"
+      },
+      {
+        "id": "b",
+        "text": "Os logs de sistema informam eventos do serviço, como criação e provisionamento de revisões e pesos de tráfego"
+      },
+      {
+        "id": "c",
+        "text": "Os HTTP logs do ingress vêm habilitados por padrão"
+      },
+      {
+        "id": "d",
+        "text": "Os logs de sistema incluem as mensagens de `print` e `Console.WriteLine` da aplicação"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "- **a** Sim. Console logs vêm de stdout/stderr dos contêineres (e dos sidecars Dapr).\n- **b** Sim. Os logs de sistema registram eventos como \"Creating a new revision\", \"Successfully provisioned revision\" e \"Setting a traffic weight\".\n- **c** Não. Os HTTP logs são opt-in, via configurações de diagnóstico do ambiente.\n- **d** Não. As mensagens da aplicação são logs de console.",
+    "references": [
+      "https://learn.microsoft.com/azure/container-apps/logging"
+    ]
+  },
+  {
+    "id": "d1-mon-006",
+    "domain": "D1",
+    "topic": "D1-5",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "O Container Insights está habilitado em um cluster AKS. Qual consulta KQL retorna as 50 linhas de log de contêiner mais recentes que contêm \"error\" no namespace `prod`?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`ContainerLogV2 | where PodNamespace == \"prod\" and LogMessage has \"error\" | top 50 by TimeGenerated desc`"
+      },
+      {
+        "id": "b",
+        "text": "`ContainerAppConsoleLogs_CL | where Log_s has \"error\" | take 50`"
+      },
+      {
+        "id": "c",
+        "text": "`KubeEvents | where Namespace == \"prod\" and Reason has \"error\" | take 50`"
+      },
+      {
+        "id": "d",
+        "text": "`Perf | where ObjectName == \"K8SContainer\" | top 50 by TimeGenerated desc`"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "No Container Insights, os logs de stdout/stderr dos contêineres ficam na tabela **ContainerLogV2** (com colunas como `PodNamespace`, `PodName` e `LogMessage`).\n\n- **b** é a tabela de logs de console do Azure Container Apps, outro serviço.\n- **c** `KubeEvents` guarda eventos do Kubernetes (como FailedScheduling e BackOff), não logs de contêiner.\n- **d** `Perf` traz métricas de desempenho, não texto de log.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-monitor/containers/container-insights-log-query",
+      "https://learn.microsoft.com/azure/azure-monitor/reference/tables/containerlogv2"
+    ]
+  },
+  {
+    "id": "d1-mon-007",
+    "domain": "D1",
+    "topic": "D1-5",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Os pods de `web` estão `Running` e prontos, mas as requisições ao Service `web` falham por timeout, e `kubectl get endpoints web` mostra `<none>`. Os manifestos estão abaixo (trechos).\n\nQuais **duas** conclusões ou ações estão corretas?",
+    "code": {
+      "lang": "yaml",
+      "source": "apiVersion: v1\nkind: Service\nmetadata:\n  name: web\nspec:\n  selector:\n    app: web\n  ports:\n    - port: 80\n      targetPort: 8080\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  selector:\n    matchLabels:\n      app: webapp\n  template:\n    metadata:\n      labels:\n        app: webapp"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "O `selector` do Service (`app: web`) não casa com as labels dos pods (`app: webapp`); é preciso alinhar uma das duas"
+      },
+      {
+        "id": "b",
+        "text": "`kubectl get endpoints web` (ou `kubectl describe svc web`) confirma que o Service não tem pods de destino"
+      },
+      {
+        "id": "c",
+        "text": "Aumentar `limits.cpu` do contêiner resolve a falta de endpoints"
+      },
+      {
+        "id": "d",
+        "text": "É preciso recriar o cluster com outro plugin de rede"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "O Service só encaminha para pods cujas labels casam com o `selector`. Endpoints vazios indicam que nenhum pod pronto casa. Aqui o Service busca `app: web`, mas os pods têm `app: webapp`. Verificar `get endpoints` ou `describe svc` é o primeiro passo no diagnóstico de conectividade.\n\n- **c** CPU não influencia a seleção de pods.\n- **d** a rede do cluster não é a causa: o problema está na seleção do Service.",
+    "references": [
+      "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+      "https://learn.microsoft.com/azure/aks/best-practices-app-cluster-reliability"
+    ]
   }
 ]
