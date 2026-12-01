@@ -29,11 +29,15 @@ const LANG_LABEL: Record<string, string> = {
   kql: 'KQL',
 };
 
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 export function CodeBlock({ source, lang }: { source: string; lang?: string }) {
   const html = useMemo(() => {
     if (lang && hljs.getLanguage(lang)) return hljs.highlight(source, { language: lang }).value;
-    // highlight.js has no KQL grammar; escape and show as plain text.
-    return hljs.highlight(source, { language: 'plaintext' }).value;
+    // highlight.js has no KQL grammar (and core build has no 'plaintext'); escape and show as plain text.
+    return escapeHtml(source);
   }, [source, lang]);
 
   return (
