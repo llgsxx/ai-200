@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { NavLink, Outlet } from 'react-router';
+import { REPO_URL } from '../config';
 import { exam } from '../content';
 import { getDueQuestions } from '../data/actions';
 import { cx } from './ui';
@@ -49,6 +50,12 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
+        <div className="hidden space-y-1 border-t border-slate-200 px-5 py-4 text-xs text-slate-500 md:block dark:border-slate-800 dark:text-slate-400">
+          <p>Projeto independente, não oficial. Sem vínculo com a Microsoft.</p>
+          <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-azure-600 underline underline-offset-2 dark:text-azure-300">
+            Código no GitHub
+          </a>
+        </div>
       </aside>
       <main className="mx-auto w-full max-w-5xl min-w-0 px-4 py-6 md:px-8 md:py-8">
         <Outlet />

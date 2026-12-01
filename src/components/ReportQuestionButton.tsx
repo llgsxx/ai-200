@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
+import { questionIssueUrl } from '../config';
 import { reportQuestion, unreportQuestion } from '../data/actions';
 import { db } from '../data/db';
 import { Badge, Button } from './ui';
@@ -16,6 +17,14 @@ export function ReportQuestionButton({ questionId }: { questionId: string }) {
         <Button variant="ghost" onClick={() => unreportQuestion(questionId)}>
           Desfazer
         </Button>
+        <a
+          href={questionIssueUrl(questionId, reported.reason)}
+          target="_blank"
+          rel="noreferrer"
+          className="text-azure-600 underline underline-offset-2 dark:text-azure-300"
+        >
+          Avisar o autor no GitHub
+        </a>
       </div>
     );
   }
@@ -50,7 +59,7 @@ export function ReportQuestionButton({ questionId }: { questionId: string }) {
         className="w-full rounded-md border border-slate-300 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-900"
       />
       <p className="text-xs text-slate-600 dark:text-slate-400">
-        A questão sai dos simulados até você reativá-la em Configurações.
+        A questão sai dos simulados até você reativá-la em Configurações. Depois, se quiser, avise o autor no GitHub para corrigir para todo mundo.
       </p>
       <div className="flex gap-2">
         <Button type="submit" variant="primary">

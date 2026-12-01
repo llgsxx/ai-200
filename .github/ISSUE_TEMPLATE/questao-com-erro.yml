@@ -1,0 +1,37 @@
+name: Questão com erro
+description: Resposta errada, explicação imprecisa, enunciado ambíguo ou link quebrado numa questão ou resumo.
+title: "[Questão] "
+labels: ["conteúdo"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por ajudar a melhorar o banco! Quanto mais específico, mais rápido a correção sai.
+  - type: input
+    id: question-id
+    attributes:
+      label: ID da questão ou do resumo
+      description: Aparece no app ao reportar a questão (ex. `d2-cosmos-001`). Para resumo, use o tópico (ex. `D2-1`).
+      placeholder: d2-cosmos-001
+    validations:
+      required: true
+  - type: textarea
+    id: problema
+    attributes:
+      label: O que está errado?
+      description: Qual deveria ser a resposta ou o texto certo, e por quê.
+    validations:
+      required: true
+  - type: input
+    id: referencia
+    attributes:
+      label: Link da documentação que comprova
+      description: De preferência uma página do learn.microsoft.com.
+      placeholder: https://learn.microsoft.com/azure/...
+  - type: checkboxes
+    id: nda
+    attributes:
+      label: Confirmação
+      options:
+        - label: Não estou copiando nenhuma questão da prova real (isso viola o contrato de confidencialidade da Microsoft).
+          required: true

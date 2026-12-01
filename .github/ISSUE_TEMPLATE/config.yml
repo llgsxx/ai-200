@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Practice assessment oficial da Microsoft
+    url: https://aka.ms/AI200-PA
+    about: Avaliação prática gratuita e oficial. É o melhor termômetro de prontidão para a prova.
+  - name: Study guide da AI-200
+    url: https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-200
+    about: Lista oficial de habilidades medidas e pesos de cada domínio.
