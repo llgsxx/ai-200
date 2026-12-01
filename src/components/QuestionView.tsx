@@ -27,7 +27,7 @@ export function QuestionView({ question, response, onChange, reveal = false, lab
   const correct = reveal ? isCorrect(question, response) : undefined;
 
   return (
-    <article className="space-y-5">
+    <article className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
         {label && <span className="font-medium text-slate-800 dark:text-slate-200">{label}</span>}
         <Badge tone="blue">{question.domain}</Badge>

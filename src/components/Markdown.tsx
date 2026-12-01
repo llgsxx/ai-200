@@ -10,6 +10,11 @@ const components: Components = {
     if (lang || text.includes('\n')) return <CodeBlock source={text.replace(/\n$/, '')} lang={lang} />;
     return <code className="inline-code">{children}</code>;
   },
+  table: ({ children }) => (
+    <div className="overflow-x-auto">
+      <table>{children}</table>
+    </div>
+  ),
   a: ({ href, children }) => (
     <a href={href} target="_blank" rel="noreferrer">
       {children}

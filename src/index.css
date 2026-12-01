@@ -37,6 +37,8 @@
 
 .prose-study {
   @apply space-y-3 leading-relaxed;
+  /* Long inline identifiers (SDK calls, URLs) must wrap instead of widening the page. */
+  overflow-wrap: anywhere;
 }
 .prose-study h1 {
   @apply text-2xl font-semibold;
