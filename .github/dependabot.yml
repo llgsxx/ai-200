@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # Keeps the SHA-pinned actions up to date. npm dependencies get security updates only
+  # (enabled in the repository settings); regular versions stay pinned on purpose.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
