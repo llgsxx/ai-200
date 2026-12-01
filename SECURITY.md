@@ -5,7 +5,7 @@
 O app é um site estático, sem backend, sem login e sem coleta de dados. O progresso de cada pessoa fica só no navegador dela (IndexedDB). Interessam relatos sobre:
 
 - execução de script ou injeção de HTML a partir do conteúdo (questões, resumos) ou de um backup importado;
-- problemas nos workflows do GitHub Actions ou na publicação do GitHub Pages;
+- problemas nos workflows do GitHub Actions;
 - dependências vulneráveis com impacto real no app.
 
 ## Como reportar
