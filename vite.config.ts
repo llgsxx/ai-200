@@ -28,8 +28,6 @@ function contentSecurityPolicy(): Plugin {
 }
 
 export default defineConfig({
-  // GitHub Pages serves the app under /<repo>/; local runs keep '/'.
-  base: process.env.BASE_PATH ?? '/',
   plugins: [react(), tailwindcss(), contentSecurityPolicy()],
   server: { port: 5173, strictPort: true },
   // Single static bundle: no need to warn about chunk size.

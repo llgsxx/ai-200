@@ -6,7 +6,7 @@
 
 App gratuito para estudar para a prova **AI-200: Developing AI Cloud Solutions on Azure**, da certificação *Microsoft Certified: Azure AI Cloud Developer Associate*. Reúne **180 questões comentadas**, resumos dos 17 tópicos do study guide, simulados nos pesos da prova e revisão espaçada, tudo em português.
 
-**[▶ Usar online](https://llgsxx.github.io/ai-200/)**: sem cadastro e sem instalar nada. O progresso fica salvo no seu navegador.
+Roda no seu computador com dois comandos ([veja como](#rodar-no-seu-computador)), sem cadastro e sem servidor. O progresso fica salvo no seu navegador.
 
 ![Painel com prontidão por domínio, pontos fracos e evolução nos simulados](docs/screenshots/painel.png)
 
@@ -131,7 +131,7 @@ Depois de editar o conteúdo, rode `npm run validate:content` e `npm run check:l
 
 ## Stack
 
-Vite 7, React 19, TypeScript, React Router 7, Tailwind CSS 4, Dexie (IndexedDB), Recharts, react-markdown, highlight.js e Vitest. Publicado no GitHub Pages por GitHub Actions.
+Vite 7, React 19, TypeScript, React Router 7, Tailwind CSS 4, Dexie (IndexedDB), Recharts, react-markdown, highlight.js e Vitest.
 
 ## Licença e créditos
 
