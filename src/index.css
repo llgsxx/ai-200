@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme {
+  --color-azure-50: #eff6fc;
+  --color-azure-100: #deecf9;
+  --color-azure-200: #c7e0f4;
+  --color-azure-300: #6cb8f6;
+  --color-azure-400: #2b88d8;
+  --color-azure-500: #0078d4;
+  --color-azure-600: #106ebe;
+  --color-azure-700: #005a9e;
+  --color-azure-800: #004578;
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: light dark;
+  }
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-azure-500;
+  }
+  /* Operators like <=> and <-> are the point of some questions; ligatures would hide them. */
+  code,
+  pre,
+  kbd,
+  samp,
+  textarea {
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
+  }
+}
+
+.prose-study {
+  @apply space-y-3 leading-relaxed;
+}
+.prose-study h1 {
+  @apply text-2xl font-semibold;
+}
+.prose-study h2 {
+  @apply mt-6 text-xl font-semibold;
+}
+.prose-study h3 {
+  @apply mt-4 text-lg font-semibold;
+}
+.prose-study ul {
+  @apply list-disc space-y-1 pl-6;
+}
+.prose-study ol {
+  @apply list-decimal space-y-1 pl-6;
+}
+.prose-study a {
+  @apply text-azure-600 underline underline-offset-2 dark:text-azure-300;
+}
+.prose-study table {
+  @apply w-full border-collapse text-sm;
+}
+.prose-study th,
+.prose-study td {
+  @apply border border-slate-200 px-3 py-2 text-left align-top dark:border-slate-700;
+}
+.prose-study th {
+  @apply bg-slate-100 font-semibold dark:bg-slate-800;
+}
+.prose-study blockquote {
+  @apply border-l-4 border-azure-300 bg-azure-50 px-4 py-2 dark:border-azure-600 dark:bg-slate-900;
+}
+.inline-code {
+  @apply rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.9em] text-slate-800 dark:bg-slate-800 dark:text-slate-100;
+}
