@@ -1,0 +1,77 @@
+[
+  {
+    "id": "d2-cosmos-001",
+    "domain": "D2",
+    "topic": "D2-1",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Um assistente de IA grava o histórico de conversa de cada usuário no Azure Cosmos DB for NoSQL. Cada usuário precisa **ler imediatamente o que ele mesmo gravou**; para os demais usuários, algum atraso é aceitável.\n\nQual nível de consistência atende ao requisito com **menor latência e custo de RU**?",
+    "options": [
+      { "id": "a", "text": "Strong" },
+      { "id": "b", "text": "Bounded staleness" },
+      { "id": "c", "text": "Session" },
+      { "id": "d", "text": "Eventual" }
+    ],
+    "answer": ["c"],
+    "explanation": "**Session** garante *read-your-own-writes* dentro da sessão do cliente (o token de sessão), com o mesmo custo de leitura do Eventual. É o padrão das contas Cosmos DB.\n\n- **a** e **b** garantem mais do que o necessário e custam o dobro de RU por leitura.\n- **d** não garante que o usuário leia a própria gravação.",
+    "references": ["https://learn.microsoft.com/azure/cosmos-db/consistency-levels"]
+  },
+  {
+    "id": "d2-cosmos-002",
+    "domain": "D2",
+    "topic": "D2-1",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Um container do Azure Cosmos DB for NoSQL recebe muitas gravações de documentos grandes e é lido quase sempre pelo `id`, com a chave de partição conhecida. Os filtros das consultas usam só duas propriedades.\n\nQuais **duas** ações reduzem o consumo de RU?",
+    "options": [
+      { "id": "a", "text": "Trocar a consulta `SELECT * FROM c WHERE c.id = @id` por uma leitura pontual (`ReadItem` / `read_item`) com `id` e chave de partição" },
+      { "id": "b", "text": "Na política de indexação, excluir todos os caminhos (`/*`) e incluir só as propriedades usadas nos filtros" },
+      { "id": "c", "text": "Mudar a consistência padrão da conta para Strong" },
+      { "id": "d", "text": "Remover a chave de partição das consultas para que o SDK busque em todas as partições" }
+    ],
+    "answer": ["a", "b"],
+    "explanation": "- **a** Leitura pontual é a operação mais barata do Cosmos DB (cerca de 1 RU para um item de 1 KB), mais barata que uma consulta equivalente.\n- **b** Cada caminho indexado aumenta o custo de gravação. Indexar só o que é filtrado reduz as RUs de escrita.\n- **c** Strong dobra o custo das leituras.\n- **d** Consultas entre partições custam mais RU e têm mais latência.",
+    "references": [
+      "https://learn.microsoft.com/azure/cosmos-db/request-units",
+      "https://learn.microsoft.com/azure/cosmos-db/index-policy"
+    ]
+  },
+  {
+    "id": "d2-pgvector-001",
+    "domain": "D2",
+    "topic": "D2-4",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Você vai armazenar embeddings de 1536 dimensões num Azure Database for PostgreSQL (servidor flexível) recém-criado e consultar os documentos mais parecidos com uma pergunta.\n\nColoque as ações na ordem correta.",
+    "options": [
+      { "id": "a", "text": "Criar a tabela com a coluna `embedding vector(1536)`" },
+      { "id": "b", "text": "Adicionar `VECTOR` ao parâmetro de servidor `azure.extensions`" },
+      { "id": "c", "text": "Consultar com `ORDER BY embedding <=> $1 LIMIT 5`" },
+      { "id": "d", "text": "Executar `CREATE EXTENSION vector;` no banco" }
+    ],
+    "answer": ["b", "d", "a", "c"],
+    "explanation": "No servidor flexível, uma extensão só pode ser criada depois de entrar na lista de permissões (`azure.extensions`). Em seguida, `CREATE EXTENSION vector` habilita o tipo `vector` no banco, o que permite criar a coluna. A consulta por similaridade vem por último.",
+    "references": ["https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-use-pgvector"]
+  },
+  {
+    "id": "d2-pgvector-002",
+    "domain": "D2",
+    "topic": "D2-4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma aplicação de RAG busca os 5 trechos mais próximos de uma pergunta, **filtrando pelo inquilino** e ordenando pela **distância de cosseno**.\n\nQual operador completa a consulta?",
+    "code": {
+      "lang": "python",
+      "source": "cur.execute(\n    \"\"\"\n    SELECT id, content\n    FROM documents\n    WHERE tenant_id = %s\n    ORDER BY embedding ____ %s::vector\n    LIMIT 5\n    \"\"\",\n    (tenant_id, query_embedding),\n)"
+    },
+    "options": [
+      { "id": "a", "text": "`<->`" },
+      { "id": "b", "text": "`<=>`" },
+      { "id": "c", "text": "`<#>`" },
+      { "id": "d", "text": "`@@`" }
+    ],
+    "answer": ["b"],
+    "explanation": "No pgvector, `<=>` é a distância de cosseno.\n\n- **a** `<->` é a distância euclidiana (L2).\n- **c** `<#>` é o produto interno negativo.\n- **d** `@@` é o operador de busca textual (`tsvector`), não vetorial.\n\nPara que um índice HNSW ou IVFFlat seja usado nessa consulta, ele precisa ser criado com a classe de operadores correspondente: `vector_cosine_ops`.",
+    "references": ["https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-use-pgvector"]
+  }
+]

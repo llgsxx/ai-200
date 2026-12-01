@@ -1,0 +1,57 @@
+[
+  {
+    "id": "d3-sb-001",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Um consumidor de uma fila do Azure Service Bus falha sempre ao processar uma mensagem com formato inválido. A mensagem volta para a fila a cada falha.\n\nO que acontece quando ela ultrapassa o `MaxDeliveryCount` da fila?",
+    "options": [
+      { "id": "a", "text": "É excluída definitivamente" },
+      { "id": "b", "text": "Vai para a subfila de dead-letter (`<fila>/$deadletterqueue`) e fica lá até ser lida e concluída explicitamente" },
+      { "id": "c", "text": "É devolvida ao remetente com um código de erro" },
+      { "id": "d", "text": "É republicada automaticamente num tópico de erros" }
+    ],
+    "answer": ["b"],
+    "explanation": "Ao estourar o `MaxDeliveryCount` (padrão 10), o Service Bus move a mensagem para a dead-letter queue com o motivo `MaxDeliveryCountExceeded`. Mensagens na DLQ não expiram por TTL: é preciso ler essa subfila e tratar ou concluir cada mensagem.\n\n- **a** nada é descartado silenciosamente.\n- **c** e **d** não existem como comportamento automático.",
+    "references": ["https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues"]
+  },
+  {
+    "id": "d3-func-001",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma função C# (modelo isolated worker) é disparada por uma fila do Service Bus.\n\nO que precisa existir no function app para `Connection = \"OrdersBus\"` funcionar no Azure?",
+    "code": {
+      "lang": "csharp",
+      "source": "[Function(\"ProcessOrder\")]\npublic void Run(\n    [ServiceBusTrigger(\"orders\", Connection = \"OrdersBus\")] string message)\n{\n    _logger.LogInformation(\"Pedido recebido: {Message}\", message);\n}"
+    },
+    "options": [
+      { "id": "a", "text": "Nada. `OrdersBus` deve ser trocado pela connection string completa, escrita direto no atributo" },
+      { "id": "b", "text": "Uma configuração de aplicativo chamada `OrdersBus` com a connection string, ou, com identidade gerenciada, `OrdersBus__fullyQualifiedNamespace` com o namespace" },
+      { "id": "c", "text": "Uma fila chamada `OrdersBus` no namespace do Service Bus" },
+      { "id": "d", "text": "Um segredo chamado `OrdersBus` no Key Vault, que a função lê sozinha, sem nenhuma configuração" }
+    ],
+    "answer": ["b"],
+    "explanation": "`Connection` é o **nome de uma configuração** (app setting), não o valor. O runtime lê `OrdersBus` como connection string ou, na conexão baseada em identidade, usa as configurações com o prefixo `OrdersBus__` (por exemplo, `OrdersBus__fullyQualifiedNamespace`).\n\n- **a** colocar segredo no código é má prática, e o atributo espera um nome.\n- **c** o nome da fila é o primeiro argumento (`\"orders\"`).\n- **d** o Key Vault só entra via uma referência do Key Vault no valor da app setting.",
+    "references": ["https://learn.microsoft.com/azure/azure-functions/functions-triggers-bindings"]
+  },
+  {
+    "id": "d3-eg-001",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um webhook assinante de um tópico do Azure Event Grid responde `400 Bad Request` para alguns eventos. A equipe precisa **guardar esses eventos não entregues** para analisar depois.\n\nO que você configura na assinatura de eventos?",
+    "options": [
+      { "id": "a", "text": "Aumentar o número máximo de tentativas de entrega" },
+      { "id": "b", "text": "Um destino de dead-letter num contêiner do Azure Blob Storage" },
+      { "id": "c", "text": "Um tempo de vida (TTL) maior para os eventos" },
+      { "id": "d", "text": "Um filtro avançado para descartar esses eventos" }
+    ],
+    "answer": ["b"],
+    "explanation": "O Event Grid não tenta reenviar eventos que recebem `400 Bad Request` ou `413`. Com dead-letter configurado, o evento vai direto para o contêiner de Blob Storage; sem dead-letter, ele é descartado.\n\n- **a** e **c** não ajudam, porque não há nova tentativa para esse código.\n- **d** descartaria justamente os eventos que precisam ser analisados.",
+    "references": ["https://learn.microsoft.com/azure/event-grid/delivery-and-retry"]
+  }
+]

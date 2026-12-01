@@ -1,0 +1,60 @@
+[
+  {
+    "id": "d4-kv-001",
+    "domain": "D4",
+    "topic": "D4-1",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Um app no Azure App Service lê a senha do banco guardada no Azure Key Vault, usando a identidade gerenciada do app.\n\nPara cada afirmação, selecione **Sim** se for verdadeira ou **Não** se for falsa.",
+    "options": [
+      { "id": "a", "text": "A app setting `@Microsoft.KeyVault(SecretUri=https://kv.vault.azure.net/secrets/DbPassword/)` entrega o valor do segredo à aplicação como variável de ambiente." },
+      { "id": "b", "text": "Num cofre com o modelo de permissão RBAC, o papel **Key Vault Secrets User** na identidade gerenciada é suficiente para ler o segredo." },
+      { "id": "c", "text": "Quando uma nova versão do segredo é criada, o App Service passa a usar o novo valor da referência sem versão no mesmo instante." },
+      { "id": "d", "text": "Em cofres novos, a exclusão reversível (soft delete) pode ser desativada." }
+    ],
+    "answer": ["a", "b"],
+    "explanation": "- **a Sim.** As referências do Key Vault resolvem o segredo e o expõem como uma app setting comum.\n- **b Sim.** Key Vault Secrets User permite ler o conteúdo de segredos.\n- **c Não.** Uma referência sem versão é atualizada periodicamente (até 24 horas) ou quando a configuração do app muda; não é instantâneo.\n- **d Não.** O soft delete vem habilitado e não pode ser desligado.",
+    "references": [
+      "https://learn.microsoft.com/azure/app-service/app-service-key-vault-references",
+      "https://learn.microsoft.com/azure/key-vault/general/overview"
+    ]
+  },
+  {
+    "id": "d4-kql-001",
+    "domain": "D4",
+    "topic": "D4-4",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Na tabela `requests` do Application Insights, você precisa do **número de requisições com falha** na **última hora**, agrupado em intervalos de **5 minutos**.\n\nQual consulta KQL atende?",
+    "options": [
+      { "id": "a", "text": "`requests | where timestamp > ago(1h) and success == false | summarize count() by bin(timestamp, 5m)`" },
+      { "id": "b", "text": "`requests | where timestamp > ago(1h) | summarize count() by success, timestamp`" },
+      { "id": "c", "text": "`requests | summarize count() by bin(timestamp, 5m) | where success == false`" },
+      { "id": "d", "text": "`requests | where success == false | take 5m`" }
+    ],
+    "answer": ["a"],
+    "explanation": "Filtre antes (`where`) e agregue depois (`summarize ... by bin(timestamp, 5m)`).\n\n- **b** agrupa por cada timestamp exato, não em intervalos de 5 minutos.\n- **c** a coluna `success` deixa de existir depois do `summarize`, que só mantém as colunas do `by` e as agregações.\n- **d** `take` recebe um número de linhas, não um intervalo de tempo.",
+    "references": ["https://learn.microsoft.com/kusto/query/summarize-operator"]
+  },
+  {
+    "id": "d4-otel-001",
+    "domain": "D4",
+    "topic": "D4-3",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Uma API em Python habilita o Azure Monitor OpenTelemetry Distro assim:\n\nSem nenhum parâmetro, como a distro descobre para qual recurso do Application Insights enviar a telemetria?",
+    "code": {
+      "lang": "python",
+      "source": "from azure.monitor.opentelemetry import configure_azure_monitor\n\nconfigure_azure_monitor()"
+    },
+    "options": [
+      { "id": "a", "text": "Pela variável de ambiente `APPLICATIONINSIGHTS_CONNECTION_STRING`" },
+      { "id": "b", "text": "Pela variável de ambiente `OTEL_EXPORTER_OTLP_ENDPOINT`" },
+      { "id": "c", "text": "Procura sozinha um Application Insights no mesmo grupo de recursos, usando a identidade gerenciada" },
+      { "id": "d", "text": "Pelo arquivo `applicationinsights.json` na raiz do projeto" }
+    ],
+    "answer": ["a"],
+    "explanation": "Sem o argumento `connection_string`, a distro lê a connection string da variável `APPLICATIONINSIGHTS_CONNECTION_STRING`.\n\n- **b** configura um exportador OTLP genérico, não o exportador do Azure Monitor.\n- **c** não existe descoberta automática do recurso.\n- **d** `applicationinsights.json` é a configuração do agente Java, não do SDK Python.",
+    "references": ["https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-enable"]
+  }
+]

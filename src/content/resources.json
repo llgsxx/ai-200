@@ -1,0 +1,42 @@
+[
+  {
+    "title": "Oficiais da Microsoft",
+    "items": [
+      {
+        "title": "Página da certificação",
+        "url": "https://learn.microsoft.com/credentials/certifications/azure-ai-cloud-developer-associate/",
+        "description": "Agendamento da prova, requisitos e renovação."
+      },
+      {
+        "title": "Study guide da AI-200",
+        "url": "https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-200",
+        "description": "Lista oficial de habilidades medidas e pesos de cada domínio. Confira se houve atualização."
+      },
+      {
+        "title": "Practice assessment oficial",
+        "url": "https://aka.ms/AI200-PA",
+        "description": "Avaliação prática gratuita da Microsoft. É o melhor termômetro de prontidão."
+      },
+      {
+        "title": "Exam sandbox",
+        "url": "https://aka.ms/examdemo",
+        "description": "Ambiente para conhecer a interface e os tipos de questão da prova."
+      },
+      {
+        "title": "Vídeo de preparação para a prova",
+        "url": "https://aka.ms/AI200-ExamPrep",
+        "description": "Exam prep oficial da Microsoft."
+      }
+    ]
+  },
+  {
+    "title": "Comunidade",
+    "items": [
+      {
+        "title": "Mentoria DIO sobre a AI-200",
+        "url": "https://www.youtube.com/watch?v=JL-Z7lxxF2s",
+        "description": "Mentoria em vídeo da DIO sobre a prova."
+      }
+    ]
+  }
+]

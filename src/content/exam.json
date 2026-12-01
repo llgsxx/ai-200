@@ -1,0 +1,239 @@
+{
+  "code": "AI-200",
+  "title": "Developing AI Cloud Solutions on Azure",
+  "certification": "Microsoft Certified: Azure AI Cloud Developer Associate",
+  "durationMinutes": 120,
+  "passingScore": 700,
+  "passPercent": 70,
+  "readinessTarget": 80,
+  "domains": [
+    {
+      "id": "D1",
+      "title": "Desenvolver soluções em contêiner no Azure",
+      "weightMin": 20,
+      "weightMax": 25,
+      "topics": [
+        {
+          "id": "D1-1",
+          "title": "Azure Container Registry e ACR Tasks",
+          "skills": [
+            "Criar, armazenar, versionar e gerenciar imagens de contêiner no Azure Container Registry",
+            "Criar e executar imagens com ACR Tasks"
+          ],
+          "references": [
+            { "title": "Azure Container Registry — documentação", "url": "https://learn.microsoft.com/azure/container-registry/" },
+            { "title": "Visão geral do ACR Tasks", "url": "https://learn.microsoft.com/azure/container-registry/container-registry-tasks-overview" }
+          ]
+        },
+        {
+          "id": "D1-2",
+          "title": "Contêineres no Azure App Service",
+          "skills": [
+            "Implantar contêineres no Azure App Service",
+            "Configurar o App Service para fornecer variáveis de ambiente e segredos ao contêiner"
+          ],
+          "references": [
+            { "title": "Configurar um contêiner personalizado no App Service", "url": "https://learn.microsoft.com/azure/app-service/configure-custom-container" },
+            { "title": "Referências do Key Vault no App Service", "url": "https://learn.microsoft.com/azure/app-service/app-service-key-vault-references" }
+          ]
+        },
+        {
+          "id": "D1-3",
+          "title": "Azure Container Apps: revisões e escala com KEDA",
+          "skills": [
+            "Implantar aplicações no Azure Container Apps, incluindo configuração de ambiente e gerenciamento de revisões",
+            "Implementar escala orientada a eventos com KEDA no Container Apps"
+          ],
+          "references": [
+            { "title": "Revisões no Azure Container Apps", "url": "https://learn.microsoft.com/azure/container-apps/revisions" },
+            { "title": "Regras de escala no Azure Container Apps", "url": "https://learn.microsoft.com/azure/container-apps/scale-app" }
+          ]
+        },
+        {
+          "id": "D1-4",
+          "title": "Azure Kubernetes Service com manifestos",
+          "skills": [
+            "Implantar e gerenciar aplicações no Azure Kubernetes Service (AKS) usando arquivos de manifesto"
+          ],
+          "references": [
+            { "title": "Documentação do AKS", "url": "https://learn.microsoft.com/azure/aks/" },
+            { "title": "Implantar um cluster AKS e uma aplicação (CLI)", "url": "https://learn.microsoft.com/azure/aks/learn/quick-kubernetes-deploy-cli" }
+          ]
+        },
+        {
+          "id": "D1-5",
+          "title": "Monitorar e diagnosticar AKS e Container Apps",
+          "skills": [
+            "Monitorar e diagnosticar soluções no AKS e no Container Apps inspecionando logs, eventos e conectividade de ponta a ponta"
+          ],
+          "references": [
+            { "title": "Monitorar o AKS", "url": "https://learn.microsoft.com/azure/aks/monitor-aks" },
+            { "title": "Logs no Azure Container Apps", "url": "https://learn.microsoft.com/azure/container-apps/logging" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "title": "Desenvolver soluções de IA com os serviços de dados do Azure",
+      "weightMin": 25,
+      "weightMax": 30,
+      "topics": [
+        {
+          "id": "D2-1",
+          "title": "Cosmos DB for NoSQL: SDK, consultas, RUs, indexação e consistência",
+          "skills": [
+            "Conectar ao Azure Cosmos DB for NoSQL pelo SDK e executar consultas",
+            "Otimizar desempenho de consultas e consumo de Request Units (RUs) com políticas de indexação e níveis de consistência"
+          ],
+          "references": [
+            { "title": "Request Units no Cosmos DB", "url": "https://learn.microsoft.com/azure/cosmos-db/request-units" },
+            { "title": "Políticas de indexação", "url": "https://learn.microsoft.com/azure/cosmos-db/index-policy" },
+            { "title": "Níveis de consistência", "url": "https://learn.microsoft.com/azure/cosmos-db/consistency-levels" }
+          ]
+        },
+        {
+          "id": "D2-2",
+          "title": "Cosmos DB for NoSQL: busca vetorial e change feed",
+          "skills": [
+            "Armazenar e recuperar embeddings e executar busca por similaridade vetorial para recuperação semântica",
+            "Implementar um change feed processor para detectar e tratar itens novos ou atualizados"
+          ],
+          "references": [
+            { "title": "Busca vetorial no Cosmos DB for NoSQL", "url": "https://learn.microsoft.com/azure/cosmos-db/nosql/vector-search" },
+            { "title": "Change feed processor", "url": "https://learn.microsoft.com/azure/cosmos-db/nosql/change-feed-processor" }
+          ]
+        },
+        {
+          "id": "D2-3",
+          "title": "Azure Database for PostgreSQL: conexão, schema, índices e recursos",
+          "skills": [
+            "Conectar e consultar o Azure Database for PostgreSQL usando SDKs",
+            "Modelar schemas e implementar estratégias de indexação, incluindo desenho de tabelas e escolha de tipos de dados",
+            "Configurar computação, memória e armazenamento para cargas vetoriais",
+            "Otimizar conexões para melhorar throughput e reduzir latência"
+          ],
+          "references": [
+            { "title": "Visão geral do Azure Database for PostgreSQL (servidor flexível)", "url": "https://learn.microsoft.com/azure/postgresql/flexible-server/overview" },
+            { "title": "PgBouncer no servidor flexível", "url": "https://learn.microsoft.com/azure/postgresql/flexible-server/concepts-pgbouncer" }
+          ]
+        },
+        {
+          "id": "D2-4",
+          "title": "PostgreSQL com pgvector: busca vetorial e RAG",
+          "skills": [
+            "Implementar estratégias de indexação para reduzir latência e o custo computacional do pgvector",
+            "Executar busca por similaridade vetorial: armazenar embeddings, recuperação semântica e padrões de RAG com filtro por metadados"
+          ],
+          "references": [
+            { "title": "Usar o pgvector no Azure Database for PostgreSQL", "url": "https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-use-pgvector" },
+            { "title": "Otimizar o desempenho do pgvector", "url": "https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-optimize-performance-pgvector" }
+          ]
+        },
+        {
+          "id": "D2-5",
+          "title": "Azure Managed Redis em soluções de IA",
+          "skills": [
+            "Implementar operações de dados no Azure Managed Redis: cache, expiração e invalidação",
+            "Implementar indexação vetorial para busca por similaridade"
+          ],
+          "references": [
+            { "title": "Visão geral do Azure Managed Redis", "url": "https://learn.microsoft.com/azure/redis/overview" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D3",
+      "title": "Conectar e consumir serviços do Azure",
+      "weightMin": 20,
+      "weightMax": 25,
+      "topics": [
+        {
+          "id": "D3-1",
+          "title": "Azure Service Bus: filas, tópicos e dead-letter",
+          "skills": [
+            "Enfileirar e processar operações de back-end com o Azure Service Bus, incluindo dead-letter queue, mensagens, tópicos e assinaturas"
+          ],
+          "references": [
+            { "title": "Filas, tópicos e assinaturas do Service Bus", "url": "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-queues-topics-subscriptions" },
+            { "title": "Dead-letter queues do Service Bus", "url": "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues" }
+          ]
+        },
+        {
+          "id": "D3-2",
+          "title": "Azure Event Grid: filtros, eventos personalizados e retry",
+          "skills": [
+            "Implementar fluxos orientados a eventos com o Azure Event Grid, incluindo filtros, eventos personalizados e tentativas de reenvio"
+          ],
+          "references": [
+            { "title": "Filtragem de eventos", "url": "https://learn.microsoft.com/azure/event-grid/event-filtering" },
+            { "title": "Entrega e nova tentativa", "url": "https://learn.microsoft.com/azure/event-grid/delivery-and-retry" }
+          ]
+        },
+        {
+          "id": "D3-3",
+          "title": "Azure Functions: triggers, bindings e implantação",
+          "skills": [
+            "Criar APIs serverless, incluindo triggers e bindings",
+            "Configurar e implantar function apps"
+          ],
+          "references": [
+            { "title": "Triggers e bindings", "url": "https://learn.microsoft.com/azure/azure-functions/functions-triggers-bindings" },
+            { "title": "Tecnologias de implantação", "url": "https://learn.microsoft.com/azure/azure-functions/functions-deployment-technologies" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D4",
+      "title": "Proteger, monitorar e diagnosticar soluções do Azure",
+      "weightMin": 20,
+      "weightMax": 25,
+      "topics": [
+        {
+          "id": "D4-1",
+          "title": "Azure Key Vault: segredos e rotação",
+          "skills": [
+            "Proteger segredos com o Azure Key Vault, incluindo rotação e recuperação"
+          ],
+          "references": [
+            { "title": "Visão geral do Key Vault", "url": "https://learn.microsoft.com/azure/key-vault/general/overview" },
+            { "title": "Automatizar a rotação de segredos", "url": "https://learn.microsoft.com/azure/key-vault/secrets/tutorial-rotation" }
+          ]
+        },
+        {
+          "id": "D4-2",
+          "title": "Azure App Configuration",
+          "skills": [
+            "Armazenar e recuperar configurações da aplicação com o Azure App Configuration"
+          ],
+          "references": [
+            { "title": "Visão geral do App Configuration", "url": "https://learn.microsoft.com/azure/azure-app-configuration/overview" }
+          ]
+        },
+        {
+          "id": "D4-3",
+          "title": "Rastreamento distribuído com OpenTelemetry",
+          "skills": [
+            "Rastrear sistemas distribuídos com os SDKs do OpenTelemetry"
+          ],
+          "references": [
+            { "title": "Habilitar o OpenTelemetry do Azure Monitor", "url": "https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-enable" }
+          ]
+        },
+        {
+          "id": "D4-4",
+          "title": "Consultas KQL em logs e métricas",
+          "skills": [
+            "Escrever consultas KQL para analisar logs e métricas"
+          ],
+          "references": [
+            { "title": "Introdução às consultas de log", "url": "https://learn.microsoft.com/azure/azure-monitor/logs/get-started-queries" },
+            { "title": "Referência da linguagem KQL", "url": "https://learn.microsoft.com/kusto/query/" }
+          ]
+        }
+      ]
+    }
+  ]
+}

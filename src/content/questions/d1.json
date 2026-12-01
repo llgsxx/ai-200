@@ -1,0 +1,36 @@
+[
+  {
+    "id": "d1-acr-001",
+    "domain": "D1",
+    "topic": "D1-1",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Um pipeline de CI roda num agente **sem Docker instalado**. Ele precisa criar a imagem a partir do `Dockerfile` do repositório e publicá-la no registro `contosoacr` com a tag `app:v1`.\n\nQual comando atende ao requisito?",
+    "options": [
+      { "id": "a", "text": "`docker build -t contosoacr.azurecr.io/app:v1 .` seguido de `docker push contosoacr.azurecr.io/app:v1`" },
+      { "id": "b", "text": "`az acr build --registry contosoacr --image app:v1 .`" },
+      { "id": "c", "text": "`az acr import --name contosoacr --source app:v1`" },
+      { "id": "d", "text": "`az acr login --name contosoacr` seguido de `docker push contosoacr.azurecr.io/app:v1`" }
+    ],
+    "answer": ["b"],
+    "explanation": "`az acr build` é uma *quick task* do ACR Tasks: envia o contexto de build para o Azure, cria a imagem na nuvem e a publica no registro, sem precisar de Docker no agente.\n\n- **a** e **d** dependem do Docker local, que não existe no agente.\n- **c** `az acr import` copia uma imagem que já existe em outro registro; não faz build a partir de um Dockerfile.",
+    "references": ["https://learn.microsoft.com/azure/container-registry/container-registry-tasks-overview"]
+  },
+  {
+    "id": "d1-aca-001",
+    "domain": "D1",
+    "topic": "D1-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um worker no Azure Container Apps consome mensagens de uma fila do Azure Service Bus. Ele deve **escalar conforme o tamanho da fila** e **não manter réplicas rodando** quando a fila estiver vazia, para reduzir custo.\n\nO que você configura?",
+    "options": [
+      { "id": "a", "text": "Uma regra de escala HTTP com `minReplicas: 0`" },
+      { "id": "b", "text": "Uma regra de escala personalizada do tipo `azure-servicebus` (KEDA), com o nome da fila e o número de mensagens por réplica, e `minReplicas: 0`" },
+      { "id": "c", "text": "Uma regra de escala de CPU com `minReplicas: 0`" },
+      { "id": "d", "text": "Modo de múltiplas revisões, com divisão de tráfego entre duas revisões" }
+    ],
+    "answer": ["b"],
+    "explanation": "O Container Apps usa scalers do KEDA nas regras personalizadas. O scaler `azure-servicebus` lê o comprimento da fila e escala de 0 a N réplicas; com `minReplicas: 0` o app vai a zero quando não há mensagens.\n\n- **a** escala por requisições HTTP simultâneas; um worker de fila não recebe tráfego HTTP.\n- **c** regras de CPU e memória não conseguem escalar para zero.\n- **d** revisões controlam versões e divisão de tráfego, não escala.",
+    "references": ["https://learn.microsoft.com/azure/container-apps/scale-app"]
+  }
+]
