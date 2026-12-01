@@ -7,14 +7,1055 @@
     "difficulty": 1,
     "stem": "Um consumidor de uma fila do Azure Service Bus falha sempre ao processar uma mensagem com formato inválido. A mensagem volta para a fila a cada falha.\n\nO que acontece quando ela ultrapassa o `MaxDeliveryCount` da fila?",
     "options": [
-      { "id": "a", "text": "É excluída definitivamente" },
-      { "id": "b", "text": "Vai para a subfila de dead-letter (`<fila>/$deadletterqueue`) e fica lá até ser lida e concluída explicitamente" },
-      { "id": "c", "text": "É devolvida ao remetente com um código de erro" },
-      { "id": "d", "text": "É republicada automaticamente num tópico de erros" }
+      {
+        "id": "a",
+        "text": "É excluída definitivamente"
+      },
+      {
+        "id": "b",
+        "text": "Vai para a subfila de dead-letter (`<fila>/$deadletterqueue`) e fica lá até ser lida e concluída explicitamente"
+      },
+      {
+        "id": "c",
+        "text": "É devolvida ao remetente com um código de erro"
+      },
+      {
+        "id": "d",
+        "text": "É republicada automaticamente num tópico de erros"
+      }
     ],
-    "answer": ["b"],
+    "answer": [
+      "b"
+    ],
     "explanation": "Ao estourar o `MaxDeliveryCount` (padrão 10), o Service Bus move a mensagem para a dead-letter queue com o motivo `MaxDeliveryCountExceeded`. Mensagens na DLQ não expiram por TTL: é preciso ler essa subfila e tratar ou concluir cada mensagem.\n\n- **a** nada é descartado silenciosamente.\n- **c** e **d** não existem como comportamento automático.",
-    "references": ["https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues"]
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues"
+    ]
+  },
+  {
+    "id": "d3-sb-002",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um serviço Python lê pedidos de uma fila do Service Bus com o receptor abaixo. Para alguns pedidos, `process` lança uma exceção.\n\nO que acontece com esses pedidos?",
+    "code": {
+      "lang": "python",
+      "source": "from azure.servicebus import ServiceBusClient, ServiceBusReceiveMode\n\nwith ServiceBusClient(NAMESPACE, credential) as client:\n    with client.get_queue_receiver(\n        \"orders\", receive_mode=ServiceBusReceiveMode.RECEIVE_AND_DELETE\n    ) as receiver:\n        for msg in receiver.receive_messages(max_message_count=10, max_wait_time=5):\n            process(msg)  # raises for some orders"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Voltam à fila quando o lock de 1 minuto expira"
+      },
+      {
+        "id": "b",
+        "text": "Vão para a dead-letter queue por causa da exceção"
+      },
+      {
+        "id": "c",
+        "text": "Elas são perdidas: no modo `RECEIVE_AND_DELETE` o Service Bus já as marcou como consumidas ao entregá-las"
+      },
+      {
+        "id": "d",
+        "text": "Ficam bloqueadas até o receptor chamar `abandon_message`"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "No modo receive-and-delete o broker considera a mensagem liquidada (settled) assim que a envia ao cliente. Se o consumidor falha antes de processar, a mensagem se perde: é a semântica *at-most once*. Para não perder mensagens use `PEEK_LOCK` (o padrão) e conclua a mensagem somente depois de processá-la.\n\n- **a** não existe lock em `RECEIVE_AND_DELETE`; o lock é característica do peek-lock.\n- **b** a DLQ recebe mensagens por `MaxDeliveryCountExceeded`, TTL ou `dead_letter_message`, e isso exige peek-lock.\n- **d** em `RECEIVE_AND_DELETE` não dá para abandonar nem concluir a mensagem; ela já foi consumida.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-queues-topics-subscriptions",
+      "https://learn.microsoft.com/azure/service-bus-messaging/message-transfers-locks-settlement",
+      "https://learn.microsoft.com/python/api/azure-servicebus/azure.servicebus.servicebusreceiver"
+    ]
+  },
+  {
+    "id": "d3-sb-003",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Um namespace do Service Bus está no tier **Basic**. A equipe precisa de um tópico com três assinaturas e de enviar mensagens de até 50 MB por AMQP.\n\nQuais **duas** ações atendem aos requisitos?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Migrar o namespace para o tier Premium"
+      },
+      {
+        "id": "b",
+        "text": "Migrar o namespace para o tier Standard, que aceita mensagens de até 100 MB"
+      },
+      {
+        "id": "c",
+        "text": "Definir o tamanho máximo de mensagem (max message size) do tópico para o valor necessário e enviar as mensagens por AMQP"
+      },
+      {
+        "id": "d",
+        "text": "Enviar as mensagens de 50 MB por HTTP, que aceita o mesmo tamanho que AMQP no Premium"
+      }
+    ],
+    "answer": [
+      "a",
+      "c"
+    ],
+    "explanation": "O tier Basic só tem filas; tópicos e assinaturas exigem Standard ou Premium. Mensagens grandes (até 100 MB) são recurso exclusivo do Premium, habilitado ao ajustar o tamanho máximo da mensagem da fila ou do tópico, e acima de 1 MB o envio deve usar AMQP.\n\n- **b** o Standard aceita mensagens de até 256 KB, não 100 MB.\n- **d** no Premium o HTTP aceita no máximo 1 MB por mensagem.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-premium-messaging"
+    ]
+  },
+  {
+    "id": "d3-sb-004",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A equipe usa o código abaixo para tratar mensagens problemáticas de uma fila.\n\nQual é o efeito de `complete_message` sobre cada mensagem lida?",
+    "code": {
+      "lang": "python",
+      "source": "from azure.servicebus import ServiceBusClient, ServiceBusSubQueue\n\nwith client.get_queue_receiver(\"orders\", sub_queue=ServiceBusSubQueue.DEAD_LETTER) as receiver:\n    for msg in receiver.receive_messages(max_wait_time=5):\n        print(msg.dead_letter_reason, msg.dead_letter_error_description)\n        receiver.complete_message(msg)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Remove a mensagem definitivamente da DLQ (`orders/$deadletterqueue`)"
+      },
+      {
+        "id": "b",
+        "text": "Devolve a mensagem à fila principal `orders` para reprocessamento"
+      },
+      {
+        "id": "c",
+        "text": "Mantém a mensagem na DLQ e zera o delivery count"
+      },
+      {
+        "id": "d",
+        "text": "Move a mensagem para a transfer dead-letter queue"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "A DLQ é uma subfila comum: as mensagens ficam lá até serem lidas e **concluídas** explicitamente, porque não há limpeza automática (e o TTL não é observado). O receptor aponta para a subfila com `sub_queue=ServiceBusSubQueue.DEAD_LETTER`, que o SDK traduz para o caminho `<fila>/$deadletterqueue`.\n\n- **b** concluir remove a mensagem; reprocessar exige enviar uma nova mensagem com um sender.\n- **c** concluir liquida a mensagem e ela deixa de existir; não há \"zerar\" o contador.\n- **d** essa subfila guarda falhas de encaminhamento (auto forward e send via), não mensagens concluídas.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues",
+      "https://learn.microsoft.com/python/api/azure-servicebus/azure.servicebus.servicebusclient",
+      "https://learn.microsoft.com/python/api/azure-servicebus/azure.servicebus.servicebusreceivedmessage"
+    ]
+  },
+  {
+    "id": "d3-sb-005",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Uma fila tem dead-lettering na expiração habilitado (`EnableDeadLetteringOnMessageExpiration`).\n\nQuais **duas** situações fazem o próprio Service Bus mover uma mensagem para a dead-letter queue, sem o consumidor chamar `dead_letter_message`?",
+    "options": [
+      {
+        "id": "a",
+        "text": "O consumidor chama `abandon_message` uma única vez"
+      },
+      {
+        "id": "b",
+        "text": "A contagem de entregas ultrapassa o `MaxDeliveryCount` (motivo `MaxDeliveryCountExceeded`)"
+      },
+      {
+        "id": "c",
+        "text": "Uma mensagem adiada com `defer_message` passa do TTL e ninguém tenta recebê-la"
+      },
+      {
+        "id": "d",
+        "text": "O TTL da mensagem expira (motivo `TTLExpiredException`)"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "O sistema envia à DLQ as mensagens que estouram o `MaxDeliveryCount` (padrão 10) e, com o dead-lettering na expiração habilitado, as que expiram por TTL.\n\n- **a** abandonar apenas devolve a mensagem à fila e incrementa o delivery count.\n- **c** mensagens adiadas não são movidas para a DLQ ao expirar; a verificação só ocorre quando um cliente tenta recebê-las pelo sequence number.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues",
+      "https://learn.microsoft.com/azure/service-bus-messaging/message-deferral",
+      "https://learn.microsoft.com/azure/service-bus-messaging/message-expiration"
+    ]
+  },
+  {
+    "id": "d3-sb-006",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um worker leva cerca de 4 minutos para gerar cada relatório recebido de uma fila com o lock duration padrão. As mensagens reaparecem na fila e são processadas em duplicidade.\n\nO que resolve o problema sem abrir mão da confiabilidade?",
+    "code": {
+      "lang": "python",
+      "source": "with client.get_queue_receiver(\"reports\") as receiver:\n    for msg in receiver:\n        build_report(msg)  # takes about 4 minutes\n        receiver.complete_message(msg)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Trocar para `RECEIVE_AND_DELETE` para eliminar o lock"
+      },
+      {
+        "id": "b",
+        "text": "Aumentar o `MaxDeliveryCount` para 100"
+      },
+      {
+        "id": "c",
+        "text": "Definir o lock duration da fila para 30 minutos"
+      },
+      {
+        "id": "d",
+        "text": "Ajustar o lock duration da fila para um valor acima do tempo de processamento (máximo de 5 minutos) ou renovar o lock durante o processamento, por exemplo com `AutoLockRenewer`"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "O lock duration padrão é de **1 minuto** e vai até **5 minutos**. Quando o processamento dura mais que o lock, a mensagem volta a ficar disponível. Escolha um lock acima do tempo normal de processamento e, se precisar de mais, renove o lock (manualmente com `renew_message_lock` ou automaticamente com `AutoLockRenewer`).\n\n- **a** não resolve: a mensagem seria consumida na entrega e uma falha no worker a perderia.\n- **b** isso só adia o envio à DLQ; o lock continua expirando e o processamento duplicado continua.\n- **c** o valor máximo permitido é de 5 minutos; para mais tempo é preciso renovar o lock.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/message-transfers-locks-settlement",
+      "https://learn.microsoft.com/python/api/azure-servicebus/azure.servicebus.autolockrenewer",
+      "https://learn.microsoft.com/cli/azure/servicebus/queue"
+    ]
+  },
+  {
+    "id": "d3-sb-007",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Um consumidor Python recebe a notificação de pagamento antes do pedido correspondente e precisa **adiar** o processamento dela.\n\nColoque as ações na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Quando o pedido chegar, chamar `receive_deferred_messages` com o sequence number guardado"
+      },
+      {
+        "id": "b",
+        "text": "Receber a mensagem em `PEEK_LOCK` com `receive_messages`"
+      },
+      {
+        "id": "c",
+        "text": "Chamar `complete_message` na mensagem obtida do adiamento"
+      },
+      {
+        "id": "d",
+        "text": "Chamar `defer_message` e guardar o `sequence_number` da mensagem"
+      }
+    ],
+    "answer": [
+      "b",
+      "d",
+      "a",
+      "c"
+    ],
+    "explanation": "Ordem correta:\n\n- **b** a mensagem precisa estar sob lock para ser adiada.\n- **d** a mensagem adiada sai do fluxo normal de recebimento; o sequence number é a única forma de buscá-la depois.\n- **a** as mensagens adiadas só são recuperadas informando o sequence number.\n- **c** só depois de processada a mensagem é liquidada e removida da fila.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/message-deferral",
+      "https://learn.microsoft.com/python/api/azure-servicebus/azure.servicebus.servicebusreceiver"
+    ]
+  },
+  {
+    "id": "d3-sb-008",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre sessions no Azure Service Bus, indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sessions são suportadas nos tiers Standard e Premium, mas não no Basic"
+      },
+      {
+        "id": "b",
+        "text": "Depois de habilitar sessions numa fila, os clientes ainda podem enviar mensagens sem `SessionId`"
+      },
+      {
+        "id": "c",
+        "text": "O receptor que aceita uma sessão mantém um lock exclusivo sobre as mensagens daquele `SessionId`"
+      },
+      {
+        "id": "d",
+        "text": "O `SequenceNumber` sozinho garante que as mensagens sejam processadas em ordem, mesmo com vários consumidores"
+      }
+    ],
+    "answer": [
+      "a",
+      "c"
+    ],
+    "explanation": "- **a** Sim. O Basic não suporta sessions.\n- **b** Não. Com sessions habilitadas, os clientes não podem mais enviar nem receber mensagens regulares: o remetente precisa definir o session ID. A doc de DLQ lista o motivo `Session ID is null` para mensagem sem session ID numa entidade com sessions.\n- **c** Sim. O lock de sessão garante que um único receptor processe as mensagens da sessão, em ordem (FIFO).\n- **d** Não. O sequence number garante a ordem de enfileiramento e de extração, não a de processamento; para isso é preciso usar sessions.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/message-sessions",
+      "https://learn.microsoft.com/azure/service-bus-messaging/message-sequencing",
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues"
+    ]
+  },
+  {
+    "id": "d3-sb-009",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "O processador abaixo consome a fila `orders`. Para alguns pedidos, `SaveAsync` lança uma exceção dentro do handler.\n\nO que acontece com a mensagem cujo handler lançou a exceção?",
+    "code": {
+      "lang": "csharp",
+      "source": "await using var client = new ServiceBusClient(\n    \"contoso-sb.servicebus.windows.net\", new DefaultAzureCredential());\n\nServiceBusProcessor processor = client.CreateProcessor(\n    \"orders\", new ServiceBusProcessorOptions { MaxConcurrentCalls = 4 });\n\nprocessor.ProcessMessageAsync += async args =>\n{\n    var order = args.Message.Body.ToObjectFromJson<Order>();\n    await SaveAsync(order); // may throw\n};\nprocessor.ProcessErrorAsync += args =>\n{\n    Console.WriteLine(args.Exception);\n    return Task.CompletedTask;\n};\n\nawait processor.StartProcessingAsync();"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "É concluída e removida da fila mesmo assim, porque a conclusão automática roda após o handler"
+      },
+      {
+        "id": "b",
+        "text": "É excluída da fila imediatamente pelo processador"
+      },
+      {
+        "id": "c",
+        "text": "Não é concluída automaticamente: volta a ficar disponível para nova entrega e seu delivery count aumenta"
+      },
+      {
+        "id": "d",
+        "text": "É movida direto para a dead-letter queue na primeira falha"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "Em `ServiceBusProcessorOptions`, `AutoCompleteMessages` conclui a mensagem depois que o handler `ProcessMessageAsync` termina; se o handler lança exceção, a mensagem **não** é concluída. Ela volta a ser entregue, o delivery count aumenta e, ao passar do `MaxDeliveryCount`, vai para a DLQ.\n\n- **a** a conclusão automática só ocorre quando o handler termina sem exceção.\n- **b** o processador não exclui mensagens em caso de falha; a mensagem permanece no Service Bus.\n- **d** a DLQ só recebe a mensagem depois de ultrapassar o `MaxDeliveryCount` (ou se o código chamar `DeadLetterMessageAsync`).",
+    "references": [
+      "https://learn.microsoft.com/dotnet/api/azure.messaging.servicebus.servicebusprocessoroptions",
+      "https://learn.microsoft.com/azure/service-bus-messaging/message-transfers-locks-settlement",
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dotnet-get-started-with-queues"
+    ]
+  },
+  {
+    "id": "d3-sb-010",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma assinatura de um tópico foi criada com a regra abaixo.\n\nQual afirmação descreve corretamente quais mensagens ela recebe?",
+    "code": {
+      "lang": "csharp",
+      "source": "await adminClient.CreateSubscriptionAsync(\n    new CreateSubscriptionOptions(topicName, \"HighPriorityRedOrders\"),\n    new CreateRuleOptions(\n        \"HighPriorityRedOrdersRule\",\n        new CorrelationRuleFilter { Subject = \"red\", CorrelationId = \"high\" }));"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Mensagens com `Subject` igual a `red` **ou** `CorrelationId` igual a `high`"
+      },
+      {
+        "id": "b",
+        "text": "Somente mensagens com `Subject` igual a `red` **e** `CorrelationId` igual a `high` (igualdade, com AND entre as propriedades)"
+      },
+      {
+        "id": "c",
+        "text": "Mensagens cujo corpo contém a palavra `red`"
+      },
+      {
+        "id": "d",
+        "text": "Todas as mensagens do tópico; o filtro apenas anota propriedades"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "O `CorrelationRuleFilter` compara propriedades do sistema e de usuário por **igualdade** (strings diferenciam maiúsculas de minúsculas) e combina várias condições com **AND**. Ele é bem mais eficiente que um filtro SQL, que reduz o throughput da assinatura, do tópico e do namespace.\n\n- **a** quando há várias propriedades, o filtro de correlação as combina com AND, não com OR.\n- **c** filtros avaliam propriedades da mensagem; não conseguem avaliar o corpo.\n- **d** quem anota propriedades é a *ação* da regra; o filtro de correlação seleciona mensagens.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/topic-filters"
+    ]
+  },
+  {
+    "id": "d3-sb-011",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Quais **duas** afirmações sobre a detecção de duplicatas (duplicate detection) do Service Bus estão corretas?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Compara o conteúdo do corpo das mensagens para identificar duplicatas"
+      },
+      {
+        "id": "b",
+        "text": "Usa o `MessageId` definido pela aplicação, dentro de uma janela de histórico configurável (padrão de 10 minutos)"
+      },
+      {
+        "id": "c",
+        "text": "O remetente recebe um erro ao enviar uma mensagem duplicada"
+      },
+      {
+        "id": "d",
+        "text": "Não é suportada no tier Basic"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "A detecção registra o `MessageId` das mensagens enviadas durante a janela de tempo (padrão de 10 minutos, de 20 segundos a 7 dias) e descarta as repetidas. Ela existe nos tiers Standard e Premium, não no Basic.\n\n- **a** nenhuma outra parte da mensagem além do `MessageId` é considerada.\n- **c** o envio duplicado é reportado como aceito; a cópia é simplesmente ignorada e descartada.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/duplicate-detection"
+    ]
+  },
+  {
+    "id": "d3-sb-012",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A fila abaixo é criada sem habilitar o dead-lettering na expiração, e as mensagens são enviadas sem TTL próprio.\n\nO que acontece com uma mensagem que não é consumida em 10 minutos?",
+    "code": {
+      "lang": "bash",
+      "source": "az servicebus queue create \\\n  --resource-group rg-orders \\\n  --namespace-name sb-contoso \\\n  --name orders \\\n  --default-message-time-to-live PT10M"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Ela expira e é descartada, sem ir para nenhuma subfila"
+      },
+      {
+        "id": "b",
+        "text": "Vai para `orders/$deadletterqueue` com o motivo `TTLExpiredException`"
+      },
+      {
+        "id": "c",
+        "text": "Permanece na fila até ser consumida; o TTL só vale para mensagens agendadas"
+      },
+      {
+        "id": "d",
+        "text": "É devolvida ao remetente com um erro de expiração"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "`--default-message-time-to-live` define o TTL padrão das mensagens sem TTL próprio (e também é o teto do TTL individual). Se a opção de dead-lettering na expiração estiver desligada, as mensagens expiradas são **descartadas**; ligada, elas vão para a DLQ com o motivo `TTLExpiredException`.\n\n- **b** isso só acontece com `--enable-dead-lettering-on-message-expiration true`, que não foi usado.\n- **c** o TTL padrão da fila vale para todas as mensagens enviadas sem TTL próprio.\n- **d** o Service Bus não devolve mensagens ao remetente; elas são descartadas ou vão para a DLQ.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/message-expiration",
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues",
+      "https://learn.microsoft.com/cli/azure/servicebus/queue"
+    ]
+  },
+  {
+    "id": "d3-sb-013",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma API em App Service, com identidade gerenciada habilitada, precisa **apenas enviar** mensagens para a fila `orders` e não deve guardar connection string.\n\nQual atribuição de função segue o princípio do menor privilégio?",
+    "code": {
+      "lang": "python",
+      "source": "from azure.identity import DefaultAzureCredential\nfrom azure.servicebus import ServiceBusClient, ServiceBusMessage\n\nclient = ServiceBusClient(\"contoso-sb.servicebus.windows.net\", DefaultAzureCredential())\nwith client.get_queue_sender(\"orders\") as sender:\n    sender.send_messages(ServiceBusMessage(\"new order\"))"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Azure Service Bus Data Receiver"
+      },
+      {
+        "id": "b",
+        "text": "Azure Service Bus Data Owner"
+      },
+      {
+        "id": "c",
+        "text": "Contributor"
+      },
+      {
+        "id": "d",
+        "text": "Azure Service Bus Data Sender"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "O Microsoft Entra ID é a forma recomendada de autenticação: o código usa `DefaultAzureCredential` e a identidade recebe a função **Azure Service Bus Data Sender**, no escopo do namespace ou da fila. Assim não há segredo para guardar nem rotacionar. As funções Data Sender, Data Receiver e Data Owner existem para os dados; connection strings e SAS são o caminho alternativo, baseado em chaves.\n\n- **a** concede acesso para receber mensagens, não para enviar.\n- **b** dá acesso total de dados (enviar e receber, inclusive filtros), mais que o necessário.\n- **c** é uma função de uso geral do plano de gerenciamento (control plane): não inclui as data actions do Service Bus, como `Microsoft.ServiceBus/*/send/action`, então não autoriza o envio de mensagens com Entra ID, e seria ampla demais para o menor privilégio.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-authentication-and-authorization",
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-python-how-to-use-queues"
+    ]
+  },
+  {
+    "id": "d3-sb-014",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "O código abaixo agenda um lembrete e guarda o valor retornado por `schedule_messages`.\n\nPara que serve esse valor?",
+    "code": {
+      "lang": "python",
+      "source": "from datetime import datetime, timedelta, timezone\nfrom azure.servicebus import ServiceBusMessage\n\nenqueue_time = datetime.now(timezone.utc) + timedelta(hours=1)\nwith client.get_queue_sender(\"reminders\") as sender:\n    sequence_numbers = sender.schedule_messages(\n        ServiceBusMessage(\"renew contract\"), enqueue_time\n    )\n    # later, if the reminder is no longer needed:\n    sender.cancel_scheduled_messages(sequence_numbers)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "São os `MessageId` usados pela detecção de duplicatas"
+      },
+      {
+        "id": "b",
+        "text": "São tokens de lock para renovar a mensagem depois de agendada"
+      },
+      {
+        "id": "c",
+        "text": "São os sequence numbers das mensagens agendadas, usados para cancelá-las enquanto ainda não foram enfileiradas"
+      },
+      {
+        "id": "d",
+        "text": "São os sequence numbers definitivos, válidos para receber a mensagem depois que ela for enfileirada"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "`schedule_messages` devolve a lista de sequence numbers das mensagens agendadas. Antes do horário de enfileiramento, `cancel_scheduled_messages` usa esses valores para cancelar (o que exclui a mensagem). O `SequenceNumber` de uma mensagem agendada só vale enquanto ela está no estado agendado: ao ser ativada, ela entra na fila com um novo número.\n\n- **a** o `MessageId` é definido pela aplicação; o retorno é atribuído pelo broker.\n- **b** mensagens agendadas ainda não estão na fila e não têm lock.\n- **d** o sequence number só vale enquanto a mensagem está agendada; ao ser enfileirada ela recebe um novo.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/message-sequencing",
+      "https://learn.microsoft.com/python/api/azure-servicebus/azure.servicebus.servicebussender"
+    ]
+  },
+  {
+    "id": "d3-sb-015",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre os tiers do Azure Service Bus, indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "O tier Premium permite mensagens de até 100 MB, enviadas por AMQP"
+      },
+      {
+        "id": "b",
+        "text": "O tier Standard suporta a detecção de duplicatas"
+      },
+      {
+        "id": "c",
+        "text": "O tier Basic suporta sessions"
+      },
+      {
+        "id": "d",
+        "text": "A Geo-Replication de namespaces está disponível no tier Standard"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "- **a** Sim. Mensagens grandes são exclusivas do Premium; o Standard fica em 256 KB.\n- **b** Sim. Duplicate detection existe nos tiers Standard e Premium.\n- **c** Não. Sessions exigem Standard ou Premium.\n- **d** Não. A Geo-Replication é recurso do Premium, que também traz Private Link, integração com rede virtual e unidades de mensagens dedicadas.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-premium-messaging",
+      "https://learn.microsoft.com/azure/service-bus-messaging/duplicate-detection",
+      "https://learn.microsoft.com/azure/service-bus-messaging/message-sessions"
+    ]
+  },
+  {
+    "id": "d3-sb-016",
+    "domain": "D3",
+    "topic": "D3-1",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Depois de corrigir a causa de mensagens dead-lettered na fila `orders`, você vai reprocessá-las com Python, sem correr o risco de perder nenhuma mensagem.\n\nColoque as ações na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Chamar `complete_message` na mensagem da DLQ"
+      },
+      {
+        "id": "b",
+        "text": "Receber a mensagem e inspecionar `dead_letter_reason` e `dead_letter_error_description`"
+      },
+      {
+        "id": "c",
+        "text": "Enviar uma cópia corrigida da mensagem para a fila `orders` com um sender"
+      },
+      {
+        "id": "d",
+        "text": "Criar um receptor com `sub_queue=ServiceBusSubQueue.DEAD_LETTER` na fila `orders`"
+      }
+    ],
+    "answer": [
+      "d",
+      "b",
+      "c",
+      "a"
+    ],
+    "explanation": "Ordem correta:\n\n- **d** a DLQ é uma subfila e só é lida por um receptor apontado para ela.\n- **b** os dois campos explicam por que a mensagem foi dead-lettered.\n- **c** o reenvio vem antes da conclusão para não perder a mensagem se ele falhar.\n- **a** só depois do reenvio bem-sucedido a mensagem pode ser removida da DLQ.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues",
+      "https://learn.microsoft.com/python/api/azure-servicebus/azure.servicebus.servicebusclient",
+      "https://learn.microsoft.com/python/api/azure-servicebus/azure.servicebus.servicebusreceivedmessage"
+    ]
+  },
+  {
+    "id": "d3-eg-001",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um webhook assinante de um tópico do Azure Event Grid responde `400 Bad Request` para alguns eventos. A equipe precisa **guardar esses eventos não entregues** para analisar depois.\n\nO que você configura na assinatura de eventos?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Aumentar o número máximo de tentativas de entrega"
+      },
+      {
+        "id": "b",
+        "text": "Um destino de dead-letter num contêiner do Azure Blob Storage"
+      },
+      {
+        "id": "c",
+        "text": "Um tempo de vida (TTL) maior para os eventos"
+      },
+      {
+        "id": "d",
+        "text": "Um filtro avançado para descartar esses eventos"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "O Event Grid não tenta reenviar eventos que recebem `400 Bad Request` ou `413`. Com dead-letter configurado, o evento vai direto para o contêiner de Blob Storage; sem dead-letter, ele é descartado.\n\n- **a** e **c** não ajudam, porque não há nova tentativa para esse código.\n- **d** descartaria justamente os eventos que precisam ser analisados.",
+    "references": [
+      "https://learn.microsoft.com/azure/event-grid/delivery-and-retry"
+    ]
+  },
+  {
+    "id": "d3-eg-002",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Uma assinatura de um system topic de uma conta de armazenamento usa o filtro abaixo.\n\nQuais eventos ela recebe?",
+    "code": {
+      "lang": "json",
+      "source": "{\n  \"filter\": {\n    \"includedEventTypes\": [ \"Microsoft.Storage.BlobCreated\" ],\n    \"subjectBeginsWith\": \"/blobServices/default/containers/photos/\",\n    \"subjectEndsWith\": \".jpg\"\n  }\n}"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "A criação de blobs `.jpg` no contêiner `photos`"
+      },
+      {
+        "id": "b",
+        "text": "A criação ou a exclusão de qualquer blob `.jpg` da conta de armazenamento"
+      },
+      {
+        "id": "c",
+        "text": "A criação de qualquer blob do contêiner `photos`, de qualquer extensão"
+      },
+      {
+        "id": "d",
+        "text": "Todos os eventos do contêiner `photos`; filtros de subject só valem para eventos personalizados"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "Os três filtros se combinam: o tipo de evento (`BlobCreated`), o início do subject (`/blobServices/default/containers/photos/`) e o final do subject (`.jpg`). O subject dos eventos de blob segue o formato `/blobServices/default/containers/<contêiner>/blobs/<blob>`.\n\n- **b** `includedEventTypes` restringe a `BlobCreated` e o prefixo do subject limita ao contêiner `photos`.\n- **c** `subjectEndsWith` restringe a blobs cujo nome termina em `.jpg`.\n- **d** filtros de tipo de evento e de subject valem para qualquer origem, inclusive system topics.",
+    "references": [
+      "https://learn.microsoft.com/azure/event-grid/event-filtering"
+    ]
+  },
+  {
+    "id": "d3-eg-003",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Uma assinatura usa os dois filtros avançados abaixo.\n\nQual evento, descrito pelos campos de `data`, é entregue?",
+    "code": {
+      "lang": "json",
+      "source": "{\n  \"advancedFilters\": [\n    {\n      \"operatorType\": \"StringIn\",\n      \"key\": \"data.color\",\n      \"values\": [ \"red\", \"blue\" ]\n    },\n    {\n      \"operatorType\": \"NumberGreaterThan\",\n      \"key\": \"data.quantity\",\n      \"value\": 10\n    }\n  ]\n}"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "`color` = `\"red\"` e `quantity` = 5"
+      },
+      {
+        "id": "b",
+        "text": "`color` = `\"green\"` e `quantity` = 50"
+      },
+      {
+        "id": "c",
+        "text": "`color` = `\"BLUE\"` e `quantity` = 20"
+      },
+      {
+        "id": "d",
+        "text": "`color` = `\"red\"` e sem o campo `quantity`"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "Um filtro com vários valores faz OR entre os valores; filtros diferentes são combinados com **AND**. As comparações de string **não diferenciam maiúsculas de minúsculas**, então `BLUE` casa com `blue`; e `quantity` = 20 é maior que 10. Para chaves ausentes, a maioria dos operadores (como `NumberGreaterThan`) é avaliada como não casada.\n\n- **a** o primeiro filtro casa, mas `NumberGreaterThan` 10 não; com vários filtros o resultado é AND.\n- **b** `green` não está na lista do `StringIn`.\n- **d** se a chave não existe, `NumberGreaterThan` é avaliado como não casado.",
+    "references": [
+      "https://learn.microsoft.com/azure/event-grid/event-filtering"
+    ]
+  },
+  {
+    "id": "d3-eg-004",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Um endpoint HTTP numa Function (Python) deveria concluir o handshake de validação, mas a criação da event subscription (esquema Event Grid) falha.\n\nPor quê?",
+    "code": {
+      "lang": "python",
+      "source": "@app.route(route=\"events\", methods=[\"POST\"])\ndef events(req: func.HttpRequest) -> func.HttpResponse:\n    for event in req.get_json():\n        if event[\"eventType\"] == \"Microsoft.EventGrid.SubscriptionValidationEvent\":\n            code = event[\"data\"][\"validationCode\"]\n            return func.HttpResponse(\n                json.dumps({\"validationResponse\": code}),\n                mimetype=\"application/json\",\n                status_code=202,\n            )\n    return func.HttpResponse(status_code=200)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "O `validationCode` deveria ser devolvido no cabeçalho `aeg-event-type`, e não no corpo"
+      },
+      {
+        "id": "b",
+        "text": "Falta autenticar com a chave de acesso `aeg-sas-key` antes de responder"
+      },
+      {
+        "id": "c",
+        "text": "Só é possível validar o endpoint com um `EventGridTrigger`; HTTP trigger não suporta o handshake"
+      },
+      {
+        "id": "d",
+        "text": "A resposta usa `202 Accepted`, que não é reconhecido como resposta de validação; é preciso retornar `200 OK` com `validationResponse`"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "No handshake síncrono o endpoint deve ecoar o `validationCode` em `{\"validationResponse\": \"...\"}` e responder **HTTP 200 OK** em até 30 segundos. O `202 Accepted` não é reconhecido como resposta de validação válida. Com `EventGridTrigger`, o Logic Apps e o Automation, o Azure cuida da validação por você; num HTTP trigger o código precisa fazer isso.\n\n- **a** o código é devolvido no corpo, na propriedade `validationResponse`; `aeg-event-type` apenas identifica o evento de validação.\n- **b** essa chave é usada por publicadores; o handshake não usa chave de acesso.\n- **c** um HTTP trigger pode participar do handshake, desde que o código devolva o código de validação.",
+    "references": [
+      "https://learn.microsoft.com/azure/event-grid/end-point-validation-event-grid-events-schema"
+    ]
+  },
+  {
+    "id": "d3-eg-005",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma assinatura para um webhook é criada com o esquema de entrega CloudEvents v1.0, como no comando abaixo.\n\nComo o Event Grid valida o endpoint?",
+    "code": {
+      "lang": "bash",
+      "source": "az eventgrid event-subscription create \\\n  --name sub-orders-webhook \\\n  --source-resource-id $topicid \\\n  --endpoint https://contoso.example/api/events \\\n  --event-delivery-schema cloudeventschemav1_0"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Com o `SubscriptionValidationEvent` e o `validationCode`, igual ao esquema Event Grid"
+      },
+      {
+        "id": "b",
+        "text": "Com o abuse protection do CloudEvents v1.0: uma requisição HTTP `OPTIONS` com `WebHook-Request-Origin`, que o endpoint responde com `WebHook-Allowed-Origin`"
+      },
+      {
+        "id": "c",
+        "text": "Não há validação de endpoint quando o esquema é CloudEvents"
+      },
+      {
+        "id": "d",
+        "text": "Com uma requisição `GET` à `validationUrl` na porta 553, obrigatoriamente manual"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "Quando o esquema de saída é CloudEvents, o Event Grid usa a semântica de abuse protection da especificação v1.0, baseada no método HTTP **OPTIONS**: o pedido traz `WebHook-Request-Origin` e o endpoint autoriza com `WebHook-Allowed-Origin` (e `WebHook-Allowed-Rate`). O esquema de saída é definido na assinatura, por `--event-delivery-schema`.\n\n- **a** esse mecanismo é do esquema Event Grid; com CloudEvents ele é substituído pelo abuse protection.\n- **c** o Event Grid exige a prova de propriedade do webhook em todos os esquemas.\n- **d** a validação manual por `validationUrl` é uma alternativa do esquema Event Grid, não do CloudEvents.",
+    "references": [
+      "https://learn.microsoft.com/azure/event-grid/end-point-validation-cloud-events-schema",
+      "https://learn.microsoft.com/azure/event-grid/cloud-event-schema"
+    ]
+  },
+  {
+    "id": "d3-eg-006",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A assinatura abaixo foi criada com um limite de tentativas e um TTL. O endpoint ficou indisponível por horas.\n\nQuando o Event Grid para de tentar entregar um evento?",
+    "code": {
+      "lang": "bash",
+      "source": "az eventgrid event-subscription create \\\n  --name sub-orders \\\n  --source-resource-id $topicid \\\n  --endpoint https://contoso.example/api/events \\\n  --max-delivery-attempts 10 \\\n  --event-ttl 30"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Somente após 10 tentativas; o TTL só vale para entregas bem-sucedidas"
+      },
+      {
+        "id": "b",
+        "text": "Somente após 30 minutos; `--max-delivery-attempts` é ignorado quando há TTL"
+      },
+      {
+        "id": "c",
+        "text": "Após 24 horas, o padrão, porque os dois parâmetros só afetam o dead-letter"
+      },
+      {
+        "id": "d",
+        "text": "Quando o primeiro limite for atingido: com o cronograma de retry exponencial, o TTL de 30 minutos expira antes das 10 tentativas"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "A política de retry tem duas condições de parada: número máximo de tentativas (1 a 30, padrão 30) e TTL do evento (1 a 1.440 minutos, padrão 1.440). **Vale a primeira que expirar.** Com o cronograma de backoff exponencial, ocorrem no máximo seis tentativas antes de 30 minutos, então o TTL decide. O evento é então dead-lettered, se houver destino configurado, ou descartado.\n\n- **a** o TTL também encerra as tentativas; vale o primeiro limite que expirar.\n- **b** os dois parâmetros são avaliados e o primeiro a expirar encerra a entrega.\n- **c** os valores configurados substituem os padrões (30 tentativas e 1.440 minutos).",
+    "references": [
+      "https://learn.microsoft.com/azure/event-grid/delivery-and-retry",
+      "https://learn.microsoft.com/azure/event-grid/manage-event-delivery"
+    ]
+  },
+  {
+    "id": "d3-eg-007",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Um sistema de pedidos precisa de entrega FIFO por cliente, transações e detecção de mensagens duplicadas entre produtor e consumidor.\n\nQual serviço de mensageria do Azure atende a esses requisitos?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Azure Event Grid"
+      },
+      {
+        "id": "b",
+        "text": "Azure Event Hubs"
+      },
+      {
+        "id": "c",
+        "text": "Azure Service Bus"
+      },
+      {
+        "id": "d",
+        "text": "Azure Event Grid com dead-letter em Blob Storage"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "O Service Bus é o serviço de mensageria corporativa transacional: oferece FIFO com sessions, transações, detecção de duplicatas e dead-lettering. O Event Grid é para roteamento reativo de eventos e o Event Hubs é para ingestão e streaming de grandes volumes de telemetria.\n\n- **a** não garante ordem e não oferece transações nem detecção de duplicatas.\n- **b** garante ordem apenas por partição e também não tem transações nem detecção de duplicatas.\n- **d** o dead-letter trata eventos não entregues; não acrescenta ordem, transações ou deduplicação.",
+    "references": [
+      "https://learn.microsoft.com/azure/service-bus-messaging/compare-messaging-services"
+    ]
+  },
+  {
+    "id": "d3-eg-008",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma Function com identidade gerenciada publica eventos num custom topic do Event Grid sem usar chave de acesso.\n\nQual atribuição de função a identidade precisa ter no tópico?",
+    "code": {
+      "lang": "python",
+      "source": "from azure.eventgrid import EventGridEvent, EventGridPublisherClient\nfrom azure.identity import DefaultAzureCredential\n\nclient = EventGridPublisherClient(\n    \"https://orders-topic.brazilsouth-1.eventgrid.azure.net/api/events\",\n    DefaultAzureCredential(),\n)\nclient.send(\n    EventGridEvent(\n        subject=\"orders/123\",\n        event_type=\"Contoso.Order.Created\",\n        data={\"id\": 123},\n        data_version=\"1.0\",\n    )\n)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "EventGrid Data Sender"
+      },
+      {
+        "id": "b",
+        "text": "EventGrid EventSubscription Contributor"
+      },
+      {
+        "id": "c",
+        "text": "EventGrid EventSubscription Reader"
+      },
+      {
+        "id": "d",
+        "text": "Azure Service Bus Data Sender"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "Para publicar com Microsoft Entra ID, a identidade precisa da permissão `Microsoft.EventGrid/events/send/action`, incluída na função **EventGrid Data Sender**, atribuída ao tópico, domínio, grupo de recursos ou assinatura. O SDK obtém o token OAuth 2.0 a partir da credencial. A alternativa são a chave de acesso (`aeg-sas-key`) ou um token SAS (`aeg-sas-token`).\n\n- **b** permite gerenciar assinaturas de eventos, não publicar eventos.\n- **c** só permite ler assinaturas de eventos.\n- **d** é uma função do Service Bus e não vale para o Event Grid.",
+    "references": [
+      "https://learn.microsoft.com/azure/event-grid/authenticate-with-microsoft-entra-id",
+      "https://learn.microsoft.com/azure/event-grid/authenticate-with-access-keys-shared-access-signatures",
+      "https://learn.microsoft.com/python/api/azure-eventgrid/azure.eventgrid.eventgridpublisherclient"
+    ]
+  },
+  {
+    "id": "d3-eg-009",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Um custom topic define o esquema de **entrada** dos eventos e cada assinatura define o esquema de **saída**.\n\nQuais **três** combinações (entrada → saída) o Event Grid suporta?",
+    "options": [
+      {
+        "id": "a",
+        "text": "CloudEvents → CloudEvents"
+      },
+      {
+        "id": "b",
+        "text": "CloudEvents → Event Grid"
+      },
+      {
+        "id": "c",
+        "text": "Event Grid → CloudEvents"
+      },
+      {
+        "id": "d",
+        "text": "Event Grid → Event Grid"
+      }
+    ],
+    "answer": [
+      "a",
+      "c",
+      "d"
+    ],
+    "explanation": "São suportadas CloudEvents → CloudEvents, Event Grid → CloudEvents e Event Grid → Event Grid.\n\n- **b** o esquema de saída Event Grid não pode ser usado quando a entrada é CloudEvents, porque o CloudEvents tem atributos de extensão que o esquema Event Grid não suporta.",
+    "references": [
+      "https://learn.microsoft.com/azure/event-grid/event-schema",
+      "https://learn.microsoft.com/azure/event-grid/cloud-event-schema"
+    ]
+  },
+  {
+    "id": "d3-eg-010",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Um webhook assinante responde a diferentes entregas com códigos HTTP distintos.\n\nQuais **dois** códigos fazem o Event Grid **tentar a entrega novamente**?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`202 Accepted`"
+      },
+      {
+        "id": "b",
+        "text": "`408 Request Timeout`"
+      },
+      {
+        "id": "c",
+        "text": "`413 Request Entity Too Large`"
+      },
+      {
+        "id": "d",
+        "text": "`503 Service Unavailable`"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "Os códigos fora da faixa 200-204 são falhas. `408` é retentado após 2 minutos ou mais e `503` após 30 segundos ou mais, seguindo o backoff exponencial.\n\n- **a** `202` está entre os códigos de sucesso (200 a 204); a entrega é considerada concluída.\n- **c** `413` não é retentado: o evento vai direto para o dead-letter (ou é descartado se não houver destino configurado).",
+    "references": [
+      "https://learn.microsoft.com/azure/event-grid/delivery-and-retry"
+    ]
+  },
+  {
+    "id": "d3-eg-011",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Quais **duas** afirmações sobre event domains do Azure Event Grid estão corretas?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Um evento publicado no domínio é copiado automaticamente para todos os tópicos do domínio"
+      },
+      {
+        "id": "b",
+        "text": "O domínio oferece um único endpoint de publicação para milhares de tópicos; o publicador informa o tópico de destino em cada evento"
+      },
+      {
+        "id": "c",
+        "text": "O domain topic precisa ser criado manualmente antes da primeira assinatura"
+      },
+      {
+        "id": "d",
+        "text": "Dá para controlar o acesso por tópico com Azure RBAC, por exemplo com as funções EventGrid EventSubscription Contributor e Reader"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "Um domínio funciona como um meta-tópico: um endpoint para publicar em muitos tópicos (no esquema CloudEvents o tópico vai em `source`; no esquema Event Grid, em `topic`) e RBAC por tópico, útil em soluções multitenant.\n\n- **a** domínios não suportam broadcast; para publicar o mesmo conteúdo em vários tópicos, o publicador duplica o evento.\n- **c** o domain topic é auto-gerenciado: se você assina no escopo do domínio, o Event Grid o cria.",
+    "references": [
+      "https://learn.microsoft.com/azure/event-grid/event-domains"
+    ]
+  },
+  {
+    "id": "d3-eg-012",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "yesno",
+    "difficulty": 3,
+    "stem": "Para cada afirmação sobre o Event Grid com **namespaces** (entrega por pull), indique se é verdadeira (Sim) ou falsa (Não). Este recurso é do modelo de namespaces, distinto do Event Grid básico (push).",
+    "options": [
+      {
+        "id": "a",
+        "text": "Tópicos de namespace suportam entrega por pull: a aplicação recebe, confirma, libera ou rejeita eventos"
+      },
+      {
+        "id": "b",
+        "text": "Tópicos de namespace aceitam eventos no formato CloudEvents JSON"
+      },
+      {
+        "id": "c",
+        "text": "Um evento rejeitado (reject) numa assinatura de fila é sempre gravado em dead-letter, mesmo que nenhum destino de dead-letter esteja configurado"
+      },
+      {
+        "id": "d",
+        "text": "Custom topics do Event Grid básico, de entrega por push, oferecem entrega por pull"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "- **a** Sim. A aplicação lê com *receive*, recebe um lock token por evento e usa *acknowledge*, *release* ou *reject*.\n- **b** Sim. Os tópicos de namespace aceitam CloudEvents 1.0 em JSON.\n- **c** Não. Eventos rejeitados são dead-lettered somente se houver um destino de dead-letter disponível; caso contrário, são descartados.\n- **d** Não. A entrega por pull é suportada para tópicos de um namespace do Event Grid.",
+    "references": [
+      "https://learn.microsoft.com/azure/event-grid/pull-delivery-overview"
+    ]
+  },
+  {
+    "id": "d3-eg-013",
+    "domain": "D3",
+    "topic": "D3-2",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Você cria uma event subscription para um **webhook** (HTTP trigger comum) com o esquema Event Grid.\n\nColoque o handshake de validação na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "O endpoint responde `200 OK` com `{\"validationResponse\": \"<código>\"}`"
+      },
+      {
+        "id": "b",
+        "text": "Você cria a event subscription apontando para o endpoint do webhook"
+      },
+      {
+        "id": "c",
+        "text": "O Event Grid passa a entregar os eventos reais à assinatura"
+      },
+      {
+        "id": "d",
+        "text": "O Event Grid envia ao endpoint um `Microsoft.EventGrid.SubscriptionValidationEvent` com um `validationCode`"
+      }
+    ],
+    "answer": [
+      "b",
+      "d",
+      "a",
+      "c"
+    ],
+    "explanation": "Ordem correta:\n\n- **b** a criação ou atualização da assinatura é o que dispara a validação.\n- **d** o evento de validação vem sozinho no array, com o cabeçalho `aeg-event-type: SubscriptionValidation`.\n- **a** ecoar o código prova que o endpoint é seu e esperava a assinatura.\n- **c** só depois da validação os eventos são enviados, em requisições separadas.",
+    "references": [
+      "https://learn.microsoft.com/azure/event-grid/end-point-validation-event-grid-events-schema"
+    ]
   },
   {
     "id": "d3-func-001",
@@ -28,30 +1069,578 @@
       "source": "[Function(\"ProcessOrder\")]\npublic void Run(\n    [ServiceBusTrigger(\"orders\", Connection = \"OrdersBus\")] string message)\n{\n    _logger.LogInformation(\"Pedido recebido: {Message}\", message);\n}"
     },
     "options": [
-      { "id": "a", "text": "Nada. `OrdersBus` deve ser trocado pela connection string completa, escrita direto no atributo" },
-      { "id": "b", "text": "Uma configuração de aplicativo chamada `OrdersBus` com a connection string, ou, com identidade gerenciada, `OrdersBus__fullyQualifiedNamespace` com o namespace" },
-      { "id": "c", "text": "Uma fila chamada `OrdersBus` no namespace do Service Bus" },
-      { "id": "d", "text": "Um segredo chamado `OrdersBus` no Key Vault, que a função lê sozinha, sem nenhuma configuração" }
+      {
+        "id": "a",
+        "text": "Nada. `OrdersBus` deve ser trocado pela connection string completa, escrita direto no atributo"
+      },
+      {
+        "id": "b",
+        "text": "Uma configuração de aplicativo chamada `OrdersBus` com a connection string, ou, com identidade gerenciada, `OrdersBus__fullyQualifiedNamespace` com o namespace"
+      },
+      {
+        "id": "c",
+        "text": "Uma fila chamada `OrdersBus` no namespace do Service Bus"
+      },
+      {
+        "id": "d",
+        "text": "Um segredo chamado `OrdersBus` no Key Vault, que a função lê sozinha, sem nenhuma configuração"
+      }
     ],
-    "answer": ["b"],
+    "answer": [
+      "b"
+    ],
     "explanation": "`Connection` é o **nome de uma configuração** (app setting), não o valor. O runtime lê `OrdersBus` como connection string ou, na conexão baseada em identidade, usa as configurações com o prefixo `OrdersBus__` (por exemplo, `OrdersBus__fullyQualifiedNamespace`).\n\n- **a** colocar segredo no código é má prática, e o atributo espera um nome.\n- **c** o nome da fila é o primeiro argumento (`\"orders\"`).\n- **d** o Key Vault só entra via uma referência do Key Vault no valor da app setting.",
-    "references": ["https://learn.microsoft.com/azure/azure-functions/functions-triggers-bindings"]
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-triggers-bindings",
+      "https://learn.microsoft.com/azure/azure-functions/manage-connections"
+    ]
   },
   {
-    "id": "d3-eg-001",
+    "id": "d3-func-002",
     "domain": "D3",
-    "topic": "D3-2",
+    "topic": "D3-3",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "A função abaixo foi publicada no Azure. Um cliente chama `POST https://contoso-func.azurewebsites.net/api/orders` sem nenhuma credencial.\n\nO que acontece?",
+    "code": {
+      "lang": "python",
+      "source": "import azure.functions as func\n\napp = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)\n\n@app.route(route=\"orders\", methods=[\"POST\"])\ndef create_order(req: func.HttpRequest) -> func.HttpResponse:\n    return func.HttpResponse(\"created\", status_code=201)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "A função executa normalmente, porque o nível padrão é `anonymous`"
+      },
+      {
+        "id": "b",
+        "text": "A requisição é rejeitada: no nível `function` é preciso enviar uma chave, em `?code=` ou no cabeçalho `x-functions-key`"
+      },
+      {
+        "id": "c",
+        "text": "O runtime autentica o cliente com Microsoft Entra ID automaticamente"
+      },
+      {
+        "id": "d",
+        "text": "Só a master key é aceita; chaves de função não funcionam"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "Os níveis de autorização do HTTP trigger são `anonymous` (sem chave), `function` (chave da função ou do host) e `admin` (master key). No Azure o nível é aplicado: a chave pode ir na query string `code` ou no cabeçalho `x-functions-key`. Localmente a autorização não é aplicada.\n\n- **a** o padrão em Python e C# é `function`, e aqui ele foi definido explicitamente.\n- **c** chaves de acesso são o mecanismo do HTTP trigger; Entra ID exige configuração de autenticação à parte.\n- **d** a master key é exigida no nível `admin`; no nível `function`, qualquer chave de função ou de host serve.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-bindings-http-webhook-trigger"
+    ]
+  },
+  {
+    "id": "d3-func-003",
+    "domain": "D3",
+    "topic": "D3-3",
     "type": "single",
     "difficulty": 2,
-    "stem": "Um webhook assinante de um tópico do Azure Event Grid responde `400 Bad Request` para alguns eventos. A equipe precisa **guardar esses eventos não entregues** para analisar depois.\n\nO que você configura na assinatura de eventos?",
+    "stem": "Uma função deve rodar às 9h30 de todos os dias úteis (segunda a sexta), no fuso padrão do Functions.\n\nQual valor de `schedule` usar no timer trigger?",
+    "code": {
+      "lang": "python",
+      "source": "@app.timer_trigger(schedule=\"<NCRONTAB>\", arg_name=\"timer\", run_on_startup=False)\ndef weekday_report(timer: func.TimerRequest) -> None:\n    ..."
+    },
     "options": [
-      { "id": "a", "text": "Aumentar o número máximo de tentativas de entrega" },
-      { "id": "b", "text": "Um destino de dead-letter num contêiner do Azure Blob Storage" },
-      { "id": "c", "text": "Um tempo de vida (TTL) maior para os eventos" },
-      { "id": "d", "text": "Um filtro avançado para descartar esses eventos" }
+      {
+        "id": "a",
+        "text": "`0 30 9 * * 1-5`"
+      },
+      {
+        "id": "b",
+        "text": "`0 9 30 * * 1-5`"
+      },
+      {
+        "id": "c",
+        "text": "`0 30 9 * * 0`"
+      },
+      {
+        "id": "d",
+        "text": "`0 */30 9 * * 1-5`"
+      }
     ],
-    "answer": ["b"],
-    "explanation": "O Event Grid não tenta reenviar eventos que recebem `400 Bad Request` ou `413`. Com dead-letter configurado, o evento vai direto para o contêiner de Blob Storage; sem dead-letter, ele é descartado.\n\n- **a** e **c** não ajudam, porque não há nova tentativa para esse código.\n- **d** descartaria justamente os eventos que precisam ser analisados.",
-    "references": ["https://learn.microsoft.com/azure/event-grid/delivery-and-retry"]
+    "answer": [
+      "a"
+    ],
+    "explanation": "O NCRONTAB do Functions usa o formato de seis campos, com os segundos na frente: `{second} {minute} {hour} {day} {month} {day-of-week}` (a doc também aceita cinco campos, mas todas as opções aqui têm seis). Os dias da semana vão de 0 (domingo) a 6. O fuso padrão é UTC; para usar outro fuso crie a configuração `WEBSITE_TIME_ZONE`.\n\n- **b** os campos estão trocados: seria minuto 9 da hora 30, valor inválido.\n- **c** o dia da semana `0` é domingo; a expressão roda só aos domingos.\n- **d** roda a cada 30 minutos durante a hora 9 (às 9h00 e 9h30), não só às 9h30.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-bindings-timer"
+    ]
+  },
+  {
+    "id": "d3-func-004",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "O function app abaixo escala para 5 instâncias.\n\nO que ocorre quando chega a hora cheia?",
+    "code": {
+      "lang": "csharp",
+      "source": "[Function(\"Cleanup\")]\npublic void Run([TimerTrigger(\"0 0 * * * *\")] TimerInfo timer)\n{\n    _logger.LogInformation(\"Cleanup started\");\n}"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "As 5 instâncias executam a função em paralelo"
+      },
+      {
+        "id": "b",
+        "text": "Uma instância por vez executa, em rodízio, até todas terem executado"
+      },
+      {
+        "id": "c",
+        "text": "Nenhuma instância executa: o timer trigger é desativado quando o app escala"
+      },
+      {
+        "id": "d",
+        "text": "Apenas uma instância executa a função; o timer coordena a execução única entre as instâncias"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "Se o function app escala para várias instâncias, apenas **uma** instância de um timer trigger roda em todas elas, e ele não dispara novamente enquanto houver uma execução em andamento. A coordenação usa o armazenamento do host, e por isso um timer trigger depende do blob storage de `AzureWebJobsStorage`.\n\n- **a** o timer trigger executa uma única instância mesmo com escala horizontal.\n- **b** há uma execução por agendamento, não uma por instância.\n- **c** o timer continua funcionando; a coordenação usa o armazenamento do host (`AzureWebJobsStorage`).",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-bindings-timer"
+    ]
+  },
+  {
+    "id": "d3-func-005",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma função com `event_grid_trigger` deve reagir a eventos `BlobCreated` de uma conta de armazenamento.\n\nO que mais é necessário?",
+    "code": {
+      "lang": "python",
+      "source": "@app.function_name(name=\"eventGridTrigger\")\n@app.event_grid_trigger(arg_name=\"event\")\ndef event_grid_test(event: func.EventGridEvent):\n    logging.info(\"Event %s on %s\", event.event_type, event.subject)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Nada: o decorator já cria a assinatura no Event Grid"
+      },
+      {
+        "id": "b",
+        "text": "Definir a propriedade `connection` com a connection string do Event Grid"
+      },
+      {
+        "id": "c",
+        "text": "Criar uma event subscription na origem (o system topic da conta de armazenamento) com a função como destino"
+      },
+      {
+        "id": "d",
+        "text": "Escrever código que responde ao `SubscriptionValidationEvent` no corpo da função"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "O Event Grid trigger recebe eventos de uma origem do Event Grid, e é preciso ter uma **event subscription** para ela, apontando para a função. O handshake de validação é tratado pelo Azure para funções com Event Grid trigger. O trigger entrega os eventos por requisição HTTP e a função é chamada uma vez por elemento do array.\n\n- **a** o decorator só declara o trigger no código; a assinatura é um recurso do Event Grid.\n- **b** o Event Grid trigger não tem propriedade de conexão; quem aciona a função é uma requisição HTTP do Event Grid.\n- **d** para Azure Functions com Event Grid trigger a infraestrutura do Azure faz a validação.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-bindings-event-grid-trigger",
+      "https://learn.microsoft.com/azure/event-grid/end-point-validation-event-grid-events-schema"
+    ]
+  },
+  {
+    "id": "d3-func-006",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "O trigger abaixo lê a fila `orders` do Service Bus. Chega uma mensagem sem o campo `id`, e a função lança `ValueError` em todas as tentativas.\n\nO que acontece com a mensagem?",
+    "code": {
+      "lang": "python",
+      "source": "@app.service_bus_queue_trigger(arg_name=\"msg\", queue_name=\"orders\", connection=\"OrdersBus\")\ndef process_order(msg: func.ServiceBusMessage):\n    order = json.loads(msg.get_body().decode(\"utf-8\"))\n    if \"id\" not in order:\n        raise ValueError(\"order without id\")"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "O runtime a conclui (Complete) mesmo com a exceção, para não bloquear a fila"
+      },
+      {
+        "id": "b",
+        "text": "O runtime chama Abandon; a mensagem é reentregue e, ao exceder o `MaxDeliveryCount` da fila, o Service Bus a move para a dead-letter queue"
+      },
+      {
+        "id": "c",
+        "text": "O Functions a envia para uma poison queue gerida por ele, como faz o trigger de Queue Storage"
+      },
+      {
+        "id": "d",
+        "text": "A mensagem é descartada após a primeira exceção"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "O Functions recebe a mensagem em **PeekLock**: chama `Complete` se a função termina com sucesso e `Abandon` se ela falha. A cada abandono o delivery count aumenta e, ao ultrapassar o `MaxDeliveryCount`, a mensagem vai para a DLQ. O tratamento de poison messages não é controlado nem configurável no Functions.\n\n- **a** a conclusão automática só acontece quando a função termina com sucesso.\n- **c** no Service Bus o tratamento de poison messages não é configurável no Functions; quem trata é o Service Bus.\n- **d** ela volta à fila e é reentregue até estourar o `MaxDeliveryCount`.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-bindings-service-bus-trigger",
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues"
+    ]
+  },
+  {
+    "id": "d3-func-007",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um app Python em **Flex Consumption** precisa processar blobs enviados ao contêiner `uploads`.\n\nPor que o trigger abaixo usa `source=\"EventGrid\"`?",
+    "code": {
+      "lang": "python",
+      "source": "@app.blob_trigger(\n    arg_name=\"blob\", path=\"uploads/{name}\", connection=\"StorageConn\", source=\"EventGrid\"\n)\ndef on_upload(blob: func.InputStream):\n    logging.info(\"Processing %s (%s bytes)\", blob.name, blob.length)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Porque o Blob trigger só funciona com Event Grid, em qualquer plano"
+      },
+      {
+        "id": "b",
+        "text": "Para que o trigger execute a cada 5 minutos, em intervalos fixos"
+      },
+      {
+        "id": "c",
+        "text": "Porque o Flex Consumption só suporta a implementação do Blob trigger baseada em eventos (Event Grid), que também tem latência menor que o polling"
+      },
+      {
+        "id": "d",
+        "text": "Para dispensar a conta de armazenamento do function app"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "Há duas implementações do Blob trigger. A **baseada em eventos** (`source=\"EventGrid\"`) é a recomendada porque tem menor latência, é a única suportada no Flex Consumption e obrigatória quando a conta tem namespace hierárquico (Data Lake Gen2). A de **polling** (padrão `LogsAndContainerScan`) tem latência maior.\n\n- **a** a implementação padrão, baseada em polling, funciona em outros planos.\n- **b** o trigger baseado em eventos reage à criação do blob; não há agendamento fixo.\n- **d** o app continua exigindo a conta de armazenamento, e o trigger ainda se conecta ao contêiner monitorado.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-bindings-storage-blob-trigger",
+      "https://learn.microsoft.com/azure/azure-functions/functions-scale"
+    ]
+  },
+  {
+    "id": "d3-func-008",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma nova API em Python precisa de cobrança por execução, escala até zero e **integração com rede virtual** para acessar um banco de dados privado.\n\nQual plano de hospedagem do Azure Functions atende aos requisitos?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Flex Consumption"
+      },
+      {
+        "id": "b",
+        "text": "Consumption (legado)"
+      },
+      {
+        "id": "c",
+        "text": "Premium"
+      },
+      {
+        "id": "d",
+        "text": "Dedicated (App Service)"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "O **Flex Consumption** é o plano serverless recomendado para novos apps: escala rápida (até 1.000 instâncias), cobrança por execução, escala a zero, integração com rede virtual e instâncias sempre prontas opcionais para reduzir cold start. Suporta só Linux, o que é adequado para Python.\n\n- **b** não oferece integração com rede virtual (outbound) e é um plano legado; para novos apps serverless a doc recomenda o Flex Consumption.\n- **c** tem integração com VNet, mas mantém pelo menos uma instância sempre aquecida; não escala a zero.\n- **d** usa escala manual ou autoscale do plano e cobra como o App Service; não é serverless por execução.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-scale"
+    ]
+  },
+  {
+    "id": "d3-func-009",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Uma função HTTP em plano Premium leva cerca de 5 minutos para responder. O `host.json` abaixo define o timeout, mas os clientes recebem erro mesmo assim.\n\nPor quê?",
+    "code": {
+      "lang": "json",
+      "source": "{\n  \"version\": \"2.0\",\n  \"functionTimeout\": \"00:10:00\"\n}"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "No plano Premium o `functionTimeout` máximo é de 10 minutos e 5 minutos excede esse limite"
+      },
+      {
+        "id": "b",
+        "text": "O `functionTimeout` só aceita valores em segundos, e `00:10:00` é inválido"
+      },
+      {
+        "id": "c",
+        "text": "O `host.json` precisa de `extensionBundle` para o timeout valer"
+      },
+      {
+        "id": "d",
+        "text": "Funções com HTTP trigger têm limite de 230 segundos para responder (idle timeout do Azure Load Balancer), independentemente do `functionTimeout`"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "O `functionTimeout` do `host.json` limita a execução, mas **230 segundos** é o tempo máximo para uma função HTTP responder. Depois disso o Azure Load Balancer encerra a requisição e o cliente recebe erro (HTTP 502), embora a função continue rodando. Para trabalhos longos, devolva uma resposta imediata (por exemplo `202` com um local de consulta) e processe em segundo plano, com Durable Functions ou uma fila.\n\n- **a** no Premium o timeout padrão é de 30 minutos e o máximo é ilimitado; os 10 minutos são do plano Consumption.\n- **b** o valor usa o formato de intervalo `hh:mm:ss`.\n- **c** o bundle de extensões é para bindings; não influencia o timeout.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-scale",
+      "https://learn.microsoft.com/azure/azure-functions/functions-bindings-http-webhook-trigger"
+    ]
+  },
+  {
+    "id": "d3-func-010",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "multiple",
+    "difficulty": 1,
+    "stem": "Quais **duas** afirmações sobre triggers e bindings no Azure Functions estão corretas?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Uma função pode ter mais de um trigger"
+      },
+      {
+        "id": "b",
+        "text": "Toda função tem exatamente um trigger"
+      },
+      {
+        "id": "c",
+        "text": "Erros de acesso ao serviço remoto gerados por um output binding podem ser capturados com try/catch no código da função"
+      },
+      {
+        "id": "d",
+        "text": "Bindings de entrada e de saída são opcionais, e uma função pode ter vários"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "O trigger define como a função é invocada, e uma função tem **exatamente um**. Bindings são opcionais: a função pode ter zero, um ou vários bindings de entrada e de saída.\n\n- **a** uma função não tem mais de um trigger.\n- **c** com output bindings você não consegue tratar os erros de acesso ao serviço remoto; se precisar, use o SDK do serviço no código.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-triggers-bindings",
+      "https://learn.microsoft.com/azure/azure-functions/functions-bindings-error-pages"
+    ]
+  },
+  {
+    "id": "d3-func-011",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "multiple",
+    "difficulty": 3,
+    "stem": "Quais **duas** afirmações sobre a configuração `WEBSITE_RUN_FROM_PACKAGE` em function apps Premium e Dedicated estão corretas?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Deve ser definida junto com `ENABLE_ORYX_BUILD=true` ao solicitar um remote build"
+      },
+      {
+        "id": "b",
+        "text": "Com o valor `1`, o app executa a partir do pacote .zip implantado (ZIP deployment)"
+      },
+      {
+        "id": "c",
+        "text": "É o método de implantação por URL de pacote externo usado no plano Flex Consumption"
+      },
+      {
+        "id": "d",
+        "text": "Com uma URL de blob como valor, é preciso sincronizar os triggers manualmente depois da implantação"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "No ZIP deployment (o recomendado) você pode definir `WEBSITE_RUN_FROM_PACKAGE=1` para executar a partir do pacote. Com uma **URL de pacote externo**, o app baixa o pacote ao reiniciar; é preciso sincronizar os triggers manualmente (e reiniciar o app se o conteúdo mudar sob a mesma URL).\n\n- **a** não se deve definir `WEBSITE_RUN_FROM_PACKAGE` ao pedir remote build; no Linux use `ENABLE_ORYX_BUILD` e `SCM_DO_BUILD_DURING_DEPLOYMENT`.\n- **c** o Flex Consumption não suporta URL de pacote externo; usa o deploy de pacote para um contêiner de blobs configurado no app.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-deployment-technologies"
+    ]
+  },
+  {
+    "id": "d3-func-012",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Você publicou o código com o comando abaixo, usando o Core Tools.\n\nQuais **duas** afirmações sobre deployment slots no Azure Functions estão corretas?",
+    "code": {
+      "lang": "bash",
+      "source": "func azure functionapp publish contoso-func --slot staging"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "A opção `--slot` publica o código no slot indicado, em vez de publicar direto em produção"
+      },
+      {
+        "id": "b",
+        "text": "O Azure Functions em Container Apps oferece deployment slots"
+      },
+      {
+        "id": "c",
+        "text": "O Flex Consumption não oferece slots; para atualizações sem downtime usa-se rolling updates"
+      },
+      {
+        "id": "d",
+        "text": "Não há limite de slots: todos os planos permitem 20 slots por app"
+      }
+    ],
+    "answer": [
+      "a",
+      "c"
+    ],
+    "explanation": "Implantar num slot e depois fazer swap para produção é a forma recomendada de implantação contínua e de atualização com quase nenhum downtime. O `func azure functionapp publish` aceita `--slot`. O Flex Consumption não suporta slots e usa rolling updates.\n\n- **b** o Container Apps não suporta deployment slots (ele usa revisões).\n- **d** o limite varia por plano (por exemplo, 3 no Premium, incluindo produção, e 1 a 20 no Dedicated).",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-deployment-technologies",
+      "https://learn.microsoft.com/azure/azure-functions/functions-scale"
+    ]
+  },
+  {
+    "id": "d3-func-013",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "ordering",
+    "difficulty": 1,
+    "stem": "Você vai criar uma Function em Python (modelo v2), testá-la localmente e publicá-la com o Azure Functions Core Tools.\n\nColoque as etapas na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "`func azure functionapp publish <FunctionAppName>` para implantar no Azure"
+      },
+      {
+        "id": "b",
+        "text": "`func init MyProj --worker-runtime python --model V2` para criar o projeto"
+      },
+      {
+        "id": "c",
+        "text": "`func start` para executar e testar localmente"
+      },
+      {
+        "id": "d",
+        "text": "`func new --template \"Http Trigger\" --name MyHttpTrigger` para adicionar uma função"
+      }
+    ],
+    "answer": [
+      "b",
+      "d",
+      "c",
+      "a"
+    ],
+    "explanation": "Ordem correta:\n\n- **b** o projeto local precisa existir antes de qualquer função.\n- **d** a função é criada dentro do projeto já inicializado.\n- **c** o teste local exige o projeto com ao menos uma função.\n- **a** a publicação vem por último, depois da validação local.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-run-local",
+      "https://learn.microsoft.com/azure/azure-functions/functions-deployment-technologies"
+    ]
+  },
+  {
+    "id": "d3-func-014",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Uma função com Service Bus trigger falha em todas as tentativas de processar uma mensagem.\n\nColoque o ciclo de vida da mensagem na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "A função lança uma exceção e o runtime chama Abandon"
+      },
+      {
+        "id": "b",
+        "text": "Ao exceder o `MaxDeliveryCount`, o Service Bus move a mensagem para a DLQ (`MaxDeliveryCountExceeded`)"
+      },
+      {
+        "id": "c",
+        "text": "O runtime recebe a mensagem em PeekLock e invoca a função"
+      },
+      {
+        "id": "d",
+        "text": "O Service Bus aumenta o delivery count e reentrega a mensagem"
+      }
+    ],
+    "answer": [
+      "c",
+      "a",
+      "d",
+      "b"
+    ],
+    "explanation": "Ordem correta:\n\n- **c** o Functions sempre recebe a mensagem sob lock antes de chamar o código.\n- **a** em caso de falha o runtime abandona a mensagem em vez de concluí-la.\n- **d** cada abandono conta como uma entrega e a mensagem volta a ficar disponível.\n- **b** o limite de entregas encerra o ciclo e preserva a mensagem na subfila.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-bindings-service-bus-trigger",
+      "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues"
+    ]
+  },
+  {
+    "id": "d3-func-015",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre os planos de hospedagem do Azure Functions, indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "O Flex Consumption oferece integração com rede virtual"
+      },
+      {
+        "id": "b",
+        "text": "O plano Consumption (legado) oferece integração com rede virtual"
+      },
+      {
+        "id": "c",
+        "text": "O plano Premium permite manter instâncias sempre prontas (always ready) para evitar cold start"
+      },
+      {
+        "id": "d",
+        "text": "O timeout de execução padrão no plano Consumption é de 30 minutos"
+      }
+    ],
+    "answer": [
+      "a",
+      "c"
+    ],
+    "explanation": "- **a** Sim. O Flex Consumption oferece VNet integration, endpoints privados e instâncias sempre prontas opcionais.\n- **b** Não. O plano Consumption não tem integração com rede virtual (outbound).\n- **c** Sim. O Premium mantém instâncias perpetuamente aquecidas e usa workers pré-aquecidos.\n- **d** Não. No Consumption o padrão é de 5 minutos, com máximo de 10; os 30 minutos são o padrão dos demais planos.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/functions-scale"
+    ]
+  },
+  {
+    "id": "d3-func-016",
+    "domain": "D3",
+    "topic": "D3-3",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Para cada afirmação sobre configuração e conexões no Azure Functions, indique se é verdadeira (Sim) ou falsa (Não).",
+    "options": [
+      {
+        "id": "a",
+        "text": "Em `[ServiceBusTrigger(\"orders\", Connection = \"OrdersBus\")]`, `OrdersBus` é o nome de uma configuração de aplicativo, e não a connection string"
+      },
+      {
+        "id": "b",
+        "text": "Numa conexão baseada em identidade, a configuração `OrdersBus__fullyQualifiedNamespace` aponta para o namespace do Service Bus"
+      },
+      {
+        "id": "c",
+        "text": "O `local.settings.json` é publicado no Azure junto com o código e substitui as configurações do app"
+      },
+      {
+        "id": "d",
+        "text": "O Service Bus trigger repete execuções que falham por meio de retry policies de função (`@app.retry`)"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "- **a** Sim. `Connection` guarda o nome da configuração; o valor (connection string ou prefixo de identidade) fica nas configurações do app.\n- **b** Sim. Com identidade gerenciada usa-se `<prefixo>__fullyQualifiedNamespace`; a função recebe, por exemplo, a função Azure Service Bus Data Receiver.\n- **c** Não. As configurações locais não são migradas automaticamente para o Azure; é preciso usar `--publish-local-settings` ou definir as configurações do app.\n- **d** Não. Retry policies valem para Cosmos DB, Event Hubs, Kafka e Timer; o Service Bus trigger usa o retry do próprio Service Bus (`MaxDeliveryCount` e DLQ).",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-functions/manage-connections",
+      "https://learn.microsoft.com/azure/azure-functions/functions-bindings-error-pages",
+      "https://learn.microsoft.com/azure/azure-functions/functions-run-local"
+    ]
   }
 ]
