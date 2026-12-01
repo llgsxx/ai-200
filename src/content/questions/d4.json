@@ -7,12 +7,27 @@
     "difficulty": 2,
     "stem": "Um app no Azure App Service lê a senha do banco guardada no Azure Key Vault, usando a identidade gerenciada do app.\n\nPara cada afirmação, selecione **Sim** se for verdadeira ou **Não** se for falsa.",
     "options": [
-      { "id": "a", "text": "A app setting `@Microsoft.KeyVault(SecretUri=https://kv.vault.azure.net/secrets/DbPassword/)` entrega o valor do segredo à aplicação como variável de ambiente." },
-      { "id": "b", "text": "Num cofre com o modelo de permissão RBAC, o papel **Key Vault Secrets User** na identidade gerenciada é suficiente para ler o segredo." },
-      { "id": "c", "text": "Quando uma nova versão do segredo é criada, o App Service passa a usar o novo valor da referência sem versão no mesmo instante." },
-      { "id": "d", "text": "Em cofres novos, a exclusão reversível (soft delete) pode ser desativada." }
+      {
+        "id": "a",
+        "text": "A app setting `@Microsoft.KeyVault(SecretUri=https://kv.vault.azure.net/secrets/DbPassword)` entrega o valor do segredo à aplicação como variável de ambiente."
+      },
+      {
+        "id": "b",
+        "text": "Num cofre com o modelo de permissão RBAC, o papel **Key Vault Secrets User** na identidade gerenciada é suficiente para ler o segredo."
+      },
+      {
+        "id": "c",
+        "text": "Quando uma nova versão do segredo é criada, o App Service passa a usar o novo valor da referência sem versão no mesmo instante."
+      },
+      {
+        "id": "d",
+        "text": "Em cofres novos, a exclusão reversível (soft delete) pode ser desativada."
+      }
     ],
-    "answer": ["a", "b"],
+    "answer": [
+      "a",
+      "b"
+    ],
     "explanation": "- **a Sim.** As referências do Key Vault resolvem o segredo e o expõem como uma app setting comum.\n- **b Sim.** Key Vault Secrets User permite ler o conteúdo de segredos.\n- **c Não.** Uma referência sem versão é atualizada periodicamente (até 24 horas) ou quando a configuração do app muda; não é instantâneo.\n- **d Não.** O soft delete vem habilitado e não pode ser desligado.",
     "references": [
       "https://learn.microsoft.com/azure/app-service/app-service-key-vault-references",
@@ -20,21 +35,825 @@
     ]
   },
   {
-    "id": "d4-kql-001",
+    "id": "d4-kv-002",
     "domain": "D4",
-    "topic": "D4-4",
+    "topic": "D4-1",
     "type": "single",
     "difficulty": 1,
-    "stem": "Na tabela `requests` do Application Insights, você precisa do **número de requisições com falha** na **última hora**, agrupado em intervalos de **5 minutos**.\n\nQual consulta KQL atende?",
+    "stem": "O código abaixo grava o mesmo segredo duas vezes e depois o lê de duas formas.\n\nO que as duas últimas linhas imprimem?",
+    "code": {
+      "lang": "python",
+      "source": "from azure.identity import DefaultAzureCredential\nfrom azure.keyvault.secrets import SecretClient\n\nclient = SecretClient(\"https://contoso-kv.vault.azure.net\", DefaultAzureCredential())\n\nfirst = client.set_secret(\"DbPassword\", \"v1-value\")\nsecond = client.set_secret(\"DbPassword\", \"v2-value\")\n\nprint(client.get_secret(\"DbPassword\").value)\nprint(client.get_secret(\"DbPassword\", version=first.properties.version).value)"
+    },
     "options": [
-      { "id": "a", "text": "`requests | where timestamp > ago(1h) and success == false | summarize count() by bin(timestamp, 5m)`" },
-      { "id": "b", "text": "`requests | where timestamp > ago(1h) | summarize count() by success, timestamp`" },
-      { "id": "c", "text": "`requests | summarize count() by bin(timestamp, 5m) | where success == false`" },
-      { "id": "d", "text": "`requests | where success == false | take 5m`" }
+      {
+        "id": "a",
+        "text": "`v2-value` e um erro, porque a versão anterior é desativada quando uma nova é criada"
+      },
+      {
+        "id": "b",
+        "text": "`v2-value` e `v1-value`"
+      },
+      {
+        "id": "c",
+        "text": "`v1-value` e `v1-value`, porque o segundo `set_secret` não altera um segredo que já existe"
+      },
+      {
+        "id": "d",
+        "text": "`v2-value` e `v2-value`, porque `set_secret` sobrescreve o valor e descarta a versão anterior"
+      }
     ],
-    "answer": ["a"],
-    "explanation": "Filtre antes (`where`) e agregue depois (`summarize ... by bin(timestamp, 5m)`).\n\n- **b** agrupa por cada timestamp exato, não em intervalos de 5 minutos.\n- **c** a coluna `success` deixa de existir depois do `summarize`, que só mantém as colunas do `by` e as agregações.\n- **d** `take` recebe um número de linhas, não um intervalo de tempo.",
-    "references": ["https://learn.microsoft.com/kusto/query/summarize-operator"]
+    "answer": [
+      "b"
+    ],
+    "explanation": "`set_secret` com um nome já existente cria uma **nova versão** do segredo. `get_secret` sem `version` devolve a versão mais recente (`v2-value`), e com `version=` devolve exatamente aquela versão (`v1-value`).\n\n- **a** o cofre mantém as versões anteriores, que continuam legíveis pelo identificador de versão; o limite de serviço lembra que não é possível excluir versões anteriores de um segredo.\n- **c** `set_secret` com um nome em uso cria uma nova versão, e a leitura sem `version` devolve a mais recente.\n- **d** `set_secret` não sobrescreve: acrescenta uma versão, e a antiga continua acessível com `version=`.",
+    "references": [
+      "https://learn.microsoft.com/python/api/azure-keyvault-secrets/azure.keyvault.secrets.secretclient",
+      "https://learn.microsoft.com/azure/key-vault/general/service-limits"
+    ]
+  },
+  {
+    "id": "d4-kv-003",
+    "domain": "D4",
+    "topic": "D4-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um desenvolvedor executou o código abaixo contra um cofre com soft-delete (o padrão) e, logo depois, percebeu que apagou o segredo `ApiKey` por engano. A identidade dele pode listar, ler, recuperar e limpar segredos.\n\nQual chamada devolve o segredo ao cofre?",
+    "code": {
+      "lang": "python",
+      "source": "poller = client.begin_delete_secret(\"ApiKey\")\npoller.wait()"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "`client.purge_deleted_secret(\"ApiKey\")`"
+      },
+      {
+        "id": "b",
+        "text": "`client.get_deleted_secret(\"ApiKey\")`"
+      },
+      {
+        "id": "c",
+        "text": "`client.begin_recover_deleted_secret(\"ApiKey\")`"
+      },
+      {
+        "id": "d",
+        "text": "`client.set_secret(\"ApiKey\", valor)`"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "Com soft-delete, o segredo excluído fica recuperável durante o período de retenção. `begin_recover_deleted_secret` (permissão `secrets/recover`) o devolve ao cofre; o método devolve um poller, e chamar `wait()` só é necessário se você for usar o segredo logo em seguida.\n\n- **a** limpar (purge) remove o segredo de forma permanente e irreversível; é o oposto de recuperar.\n- **b** só lê as informações do segredo excluído; não o restaura.\n- **d** enquanto o nome está no estado excluído, criar um segredo com o mesmo nome gera conflito; é preciso recuperar ou limpar antes.",
+    "references": [
+      "https://learn.microsoft.com/python/api/azure-keyvault-secrets/azure.keyvault.secrets.secretclient",
+      "https://learn.microsoft.com/azure/key-vault/general/soft-delete-overview",
+      "https://learn.microsoft.com/azure/key-vault/general/key-vault-recovery"
+    ]
+  },
+  {
+    "id": "d4-kv-004",
+    "domain": "D4",
+    "topic": "D4-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "O cofre `contoso-kv` tem **soft-delete** e **purge protection** habilitados. O código abaixo roda com uma identidade que tem a função **Key Vault Secrets Officer** no cofre.\n\nO que acontece com a última chamada?",
+    "code": {
+      "lang": "csharp",
+      "source": "var client = new SecretClient(\n    new Uri(\"https://contoso-kv.vault.azure.net\"), new DefaultAzureCredential());\n\nDeleteSecretOperation operation = await client.StartDeleteSecretAsync(\"ApiKey\");\nawait operation.WaitForCompletionAsync();\n\nawait client.PurgeDeletedSecretAsync(\"ApiKey\");"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "A limpeza é recusada: com purge protection, o segredo só pode ser removido em definitivo depois do período de retenção, e continua recuperável até lá"
+      },
+      {
+        "id": "b",
+        "text": "O segredo é removido na hora, porque `Key Vault Secrets Officer` permite qualquer ação sobre segredos"
+      },
+      {
+        "id": "c",
+        "text": "A chamada desativa o soft-delete do cofre e remove o segredo"
+      },
+      {
+        "id": "d",
+        "text": "O segredo é removido na hora porque o `WaitForCompletionAsync` já concluiu a exclusão"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "Com purge protection ligada, um objeto no estado excluído não pode ser limpo até o fim da retenção (de 7 a 90 dias), mas pode ser recuperado. Após o prazo, o serviço remove o objeto sozinho.\n\n- **b** nenhuma função ou permissão contorna a purge protection; ela vale até para administradores.\n- **c** o soft-delete não pode ser desabilitado depois de habilitado.\n- **d** concluir a exclusão só leva o segredo ao estado excluído (recuperável); a remoção definitiva é a limpeza, bloqueada pela purge protection.",
+    "references": [
+      "https://learn.microsoft.com/azure/key-vault/general/soft-delete-overview",
+      "https://learn.microsoft.com/azure/key-vault/general/key-vault-recovery",
+      "https://learn.microsoft.com/azure/key-vault/secrets/quick-create-net"
+    ]
+  },
+  {
+    "id": "d4-kv-005",
+    "domain": "D4",
+    "topic": "D4-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um App Service com identidade gerenciada precisa **apenas ler** o conteúdo dos segredos do cofre `contoso-kv`, criado com o modelo RBAC. Aplique o princípio do menor privilégio.\n\nQual função substitui `<função>`?",
+    "code": {
+      "lang": "bash",
+      "source": "az keyvault create --name contoso-kv --resource-group rg-app --enable-rbac-authorization true\n\naz role assignment create \\\n  --assignee <principal-id-da-identidade-gerenciada> \\\n  --role \"<função>\" \\\n  --scope $(az keyvault show --name contoso-kv --query id --output tsv)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Key Vault Secrets Officer"
+      },
+      {
+        "id": "b",
+        "text": "Key Vault Reader"
+      },
+      {
+        "id": "c",
+        "text": "Key Vault Contributor"
+      },
+      {
+        "id": "d",
+        "text": "Key Vault Secrets User"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "`Key Vault Secrets User` lê o conteúdo dos segredos, que é exatamente o necessário. É também a função que a documentação do App Service indica para cofres RBAC quando a app usa referências do Key Vault.\n\n- **a** permite qualquer ação sobre os segredos (criar, excluir, limpar), mais do que a leitura exigida.\n- **b** lê só os metadados; não lê o conteúdo dos segredos.\n- **c** é uma função do plano de controle (gerencia cofres) e não dá acesso a chaves, segredos nem certificados.",
+    "references": [
+      "https://learn.microsoft.com/azure/key-vault/general/rbac-guide",
+      "https://learn.microsoft.com/azure/app-service/app-service-key-vault-references"
+    ]
+  },
+  {
+    "id": "d4-kv-006",
+    "domain": "D4",
+    "topic": "D4-1",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Sobre os modelos de permissão de dados do Azure Key Vault, selecione as **duas** afirmações corretas.",
+    "options": [
+      {
+        "id": "a",
+        "text": "A função **Key Vault Contributor** permite ler o conteúdo dos segredos"
+      },
+      {
+        "id": "b",
+        "text": "O Azure RBAC é o modelo recomendado; as access policies são o modelo legado"
+      },
+      {
+        "id": "c",
+        "text": "Com RBAC, as funções só podem ser atribuídas no escopo do cofre inteiro"
+      },
+      {
+        "id": "d",
+        "text": "Mudar um cofre para o modelo RBAC invalida as permissões das access policies, então é preciso ter funções equivalentes atribuídas antes"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "- **a Errada.** Key Vault Contributor é do plano de controle: gerencia cofres, mas não dá acesso a chaves, segredos e certificados.\n- **b Correta.** a documentação trata a access policy como modelo legado e recomenda migrar para RBAC (a access policy não tem suporte a Privileged Identity Management). A partir da versão de API 2026-02-01, RBAC também é o padrão de cofres novos, e os dois modelos continuam suportados.\n- **c Errada.** também é possível atribuir em grupo de gerenciamento, assinatura, grupo de recursos ou em objetos individuais (embora o escopo do cofre seja o recomendado).\n- **d Correta.** a troca invalida as permissões das access policies e pode causar indisponibilidade se as funções equivalentes não existirem.",
+    "references": [
+      "https://learn.microsoft.com/azure/key-vault/general/rbac-guide",
+      "https://learn.microsoft.com/azure/key-vault/general/secure-key-vault",
+      "https://learn.microsoft.com/azure/key-vault/general/access-control-default"
+    ]
+  },
+  {
+    "id": "d4-kv-007",
+    "domain": "D4",
+    "topic": "D4-1",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Sobre **soft-delete** e **purge protection** no Azure Key Vault, indique **Sim** para cada afirmação verdadeira e **Não** para cada falsa.",
+    "options": [
+      {
+        "id": "a",
+        "text": "O período de retenção do soft-delete vai de 7 a 90 dias, e o padrão é 90 dias"
+      },
+      {
+        "id": "b",
+        "text": "Depois que o cofre é criado, o período de retenção pode ser alterado"
+      },
+      {
+        "id": "c",
+        "text": "Com um segredo no estado excluído, é possível criar outro segredo com o mesmo nome no mesmo cofre"
+      },
+      {
+        "id": "d",
+        "text": "Com purge protection habilitada, nem um administrador consegue limpar um segredo excluído antes do fim da retenção"
+      }
+    ],
+    "answer": [
+      "a",
+      "d"
+    ],
+    "explanation": "- **a Sim.** o intervalo configurável é de 7 a 90 dias; sem configuração, vale 90.\n- **b Não.** a retenção só é definida na criação do cofre e não muda depois.\n- **c Não.** o nome fica reservado enquanto o objeto estiver excluído; é preciso recuperar ou limpar antes.\n- **d Sim.** a purge protection não pode ser desabilitada nem contornada por nenhuma função ou permissão.",
+    "references": [
+      "https://learn.microsoft.com/azure/key-vault/general/soft-delete-overview",
+      "https://learn.microsoft.com/azure/key-vault/general/key-vault-recovery"
+    ]
+  },
+  {
+    "id": "d4-kv-008",
+    "domain": "D4",
+    "topic": "D4-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma aplicação precisa de três itens no Key Vault: (1) a senha de um banco SQL, rotacionada por uma Azure Function; (2) uma chave de criptografia usada como customer-managed key por um serviço do Azure, com rotação automática; (3) um certificado TLS emitido por uma autoridade certificadora integrada, com renovação automática.\n\nQual associação entre item, tipo de objeto e mecanismo está correta?",
+    "options": [
+      {
+        "id": "a",
+        "text": "(1) chave, rotation policy; (2) segredo, rotação por Event Grid e Function; (3) certificado, renovação automática"
+      },
+      {
+        "id": "b",
+        "text": "(1) segredo, rotação por Event Grid e Function; (2) chave, rotation policy; (3) certificado, renovação automática antes de expirar"
+      },
+      {
+        "id": "c",
+        "text": "(1) segredo, rotation policy do próprio segredo; (2) chave, Event Grid e Function; (3) segredo, renovação automática"
+      },
+      {
+        "id": "d",
+        "text": "(1) segredo, rotação automática pelo atributo de expiração; (2) chave; (3) certificado"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "Chaves têm **rotation policy** (nova versão automática no prazo configurado). Segredos não têm rotação nativa: a rotação é disparada por eventos (`SecretNearExpiry` no Event Grid) e executada por código, como uma Function. Certificados guardados como certificados são renovados automaticamente antes de expirar, inclusive com CAs integradas.\n\n- **a** inverte os dois primeiros: senhas são segredos, e a chave de criptografia é um objeto do tipo chave, que tem rotation policy.\n- **c** a rotation policy é recurso de chaves, e certificados não devem ser guardados como segredos: use objetos do tipo certificado.\n- **d** o atributo `exp` do segredo é apenas informativo: ele não dispara rotação alguma.",
+    "references": [
+      "https://learn.microsoft.com/azure/key-vault/general/autorotation",
+      "https://learn.microsoft.com/azure/key-vault/general/secure-key-vault",
+      "https://learn.microsoft.com/azure/key-vault/secrets/about-secrets"
+    ]
+  },
+  {
+    "id": "d4-kv-009",
+    "domain": "D4",
+    "topic": "D4-1",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Você implantou o tutorial de rotação para uma conta de armazenamento com **duas chaves de acesso**, guardadas como versões do mesmo segredo. A expiração do segredo se aproxima.\n\nColoque os eventos na ordem em que acontecem.",
+    "options": [
+      {
+        "id": "a",
+        "text": "A function identifica a chave alternativa (a que não está na versão mais recente) e a regenera na conta de armazenamento"
+      },
+      {
+        "id": "b",
+        "text": "O Key Vault publica o evento `SecretNearExpiry` no Event Grid, 30 dias antes da expiração do segredo"
+      },
+      {
+        "id": "c",
+        "text": "A function grava a chave regenerada no Key Vault como nova versão do segredo"
+      },
+      {
+        "id": "d",
+        "text": "O Event Grid chama, por HTTP POST, o endpoint da function app inscrito no evento"
+      }
+    ],
+    "answer": [
+      "b",
+      "d",
+      "a",
+      "c"
+    ],
+    "explanation": "Ordem: **b** o gatilho é a proximidade da expiração do segredo; **d** o Event Grid consulta as assinaturas do evento e entrega à function; **a** a chave em uso continua válida enquanto a outra é regenerada; **c** a aplicação passa a ler a nova versão e ganha um ciclo inteiro de rotação para absorver a troca.",
+    "references": [
+      "https://learn.microsoft.com/azure/key-vault/secrets/tutorial-rotation-dual",
+      "https://learn.microsoft.com/azure/key-vault/general/autorotation"
+    ]
+  },
+  {
+    "id": "d4-kv-010",
+    "domain": "D4",
+    "topic": "D4-1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A política abaixo foi aplicada a uma **chave** do Key Vault com `az keyvault key rotation-policy update --vault-name contoso-kv --name data-key --value policy.json`.\n\nQual descrição está correta?",
+    "code": {
+      "lang": "json",
+      "source": "{\n  \"lifetimeActions\": [\n    {\n      \"trigger\": { \"timeAfterCreate\": \"P18M\", \"timeBeforeExpiry\": null },\n      \"action\": { \"type\": \"Rotate\" }\n    },\n    {\n      \"trigger\": { \"timeBeforeExpiry\": \"P30D\" },\n      \"action\": { \"type\": \"Notify\" }\n    }\n  ],\n  \"attributes\": { \"expiryTime\": \"P2Y\" }\n}"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "A chave atual passa a expirar em 2 anos"
+      },
+      {
+        "id": "b",
+        "text": "A ação `Notify` envia um e-mail aos administradores do cofre 30 dias antes do vencimento"
+      },
+      {
+        "id": "c",
+        "text": "Uma nova versão da chave é criada 18 meses após a criação, a nova versão recebe validade de 2 anos e um evento de near expiry é publicado no Event Grid 30 dias antes do vencimento"
+      },
+      {
+        "id": "d",
+        "text": "A rotação recriptografa todos os dados protegidos pela chave com o novo material"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "A política tem duas ações: `Rotate` (nova versão 18 meses depois da criação, com `expiryTime` de 2 anos aplicado à nova versão) e `Notify` (evento de near expiry 30 dias antes do vencimento). O mínimo permitido é de 7 dias a partir da criação e da expiração.\n\n- **a** `expiryTime` define a expiração da chave recém-rotacionada e não afeta a versão atual.\n- **b** `Notify` gera a notificação de near expiry pelo Event Grid; e-mail exigiria um handler (por exemplo, uma Logic App) assinando o evento.\n- **d** a rotação cria uma nova versão e re-envolve (re-wrap) as chaves de criptografia de dados; ela não recriptografa os dados.",
+    "references": [
+      "https://learn.microsoft.com/azure/key-vault/keys/how-to-configure-key-rotation",
+      "https://learn.microsoft.com/azure/event-grid/event-schema-key-vault"
+    ]
+  },
+  {
+    "id": "d4-kv-011",
+    "domain": "D4",
+    "topic": "D4-1",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Uma API lê o segredo `DbPassword` a cada requisição e, nos picos, recebe respostas **HTTP 429** do Key Vault, mesmo com o cliente configurado como abaixo.\n\nSelecione as **duas** ações que atacam a causa.",
+    "code": {
+      "lang": "csharp",
+      "source": "var options = new SecretClientOptions\n{\n    Retry =\n    {\n        Delay = TimeSpan.FromSeconds(2),\n        MaxDelay = TimeSpan.FromSeconds(16),\n        MaxRetries = 5,\n        Mode = RetryMode.Exponential\n    }\n};\n\nvar client = new SecretClient(\n    new Uri(\"https://contoso-kv.vault.azure.net\"), new DefaultAzureCredential(), options);\n\nstring password = (await client.GetSecretAsync(\"DbPassword\")).Value.Value;"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Repetir imediatamente cada requisição que receber 429"
+      },
+      {
+        "id": "b",
+        "text": "Guardar o segredo em cache na memória e reler do Key Vault só quando a cópia em cache deixar de funcionar"
+      },
+      {
+        "id": "c",
+        "text": "Aumentar o número de réplicas da API para espalhar a carga"
+      },
+      {
+        "id": "d",
+        "text": "Dividir o tráfego entre vários cofres, por aplicação e região, quando um só cofre não comporta o volume"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "- **a Errada.** retries imediatos também contam para o limite; a orientação é evitá-los e usar backoff exponencial (que o código já faz).\n- **b Correta.** reduz o número de chamadas ao cofre; é a recomendação da documentação de throttling.\n- **c Errada.** os limites são por cofre e região (e por assinatura); mais réplicas geram mais chamadas ao mesmo cofre.\n- **d Correta.** a documentação recomenda separar os cofres por domínio de segurança e disponibilidade para distribuir os limites.",
+    "references": [
+      "https://learn.microsoft.com/azure/key-vault/general/overview-throttling",
+      "https://learn.microsoft.com/azure/key-vault/general/service-limits"
+    ]
+  },
+  {
+    "id": "d4-kv-012",
+    "domain": "D4",
+    "topic": "D4-1",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Sobre as notificações do Key Vault pelo Azure Event Grid, indique **Sim** para cada afirmação verdadeira e **Não** para cada falsa.",
+    "options": [
+      {
+        "id": "a",
+        "text": "O evento `SecretNearExpiry` é disparado 30 dias antes da data de expiração do segredo"
+      },
+      {
+        "id": "b",
+        "text": "É preciso criar uma assinatura de eventos (event subscription) no cofre para receber as notificações"
+      },
+      {
+        "id": "c",
+        "text": "O Event Grid só notifica segredos; chaves e certificados não geram eventos"
+      },
+      {
+        "id": "d",
+        "text": "Os eventos de segredo só podem ser entregues a Azure Functions"
+      }
+    ],
+    "answer": [
+      "a",
+      "b"
+    ],
+    "explanation": "- **a Sim.** é o gatilho usado nos tutoriais de rotação.\n- **b Sim.** os eventos só são entregues a quem se inscreveu neles no cofre.\n- **c Não.** chaves e certificados também geram eventos (por exemplo, near expiry, expired e new version).\n- **d Não.** os handlers incluem Azure Functions, Logic Apps e webhooks próprios.",
+    "references": [
+      "https://learn.microsoft.com/azure/key-vault/general/event-grid-overview",
+      "https://learn.microsoft.com/azure/event-grid/event-schema-key-vault"
+    ]
+  },
+  {
+    "id": "d4-kv-013",
+    "domain": "D4",
+    "topic": "D4-1",
+    "type": "multiple",
+    "difficulty": 3,
+    "stem": "Uma app no **App Service para Linux** (que não é plano Flex Consumption) usa uma referência `@Microsoft.KeyVault(SecretUri=...)`. O cofre aceita acesso apenas por rede virtual e private endpoint, e a referência não está sendo resolvida, embora a identidade tenha a função certa.\n\nSelecione as **duas** ações que tratam o acesso de rede.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Liberar no firewall do cofre os endereços IP públicos de saída do app"
+      },
+      {
+        "id": "b",
+        "text": "Configurar o cofre para aceitar o tráfego da rede virtual (ou sub-rede) que o app usa"
+      },
+      {
+        "id": "c",
+        "text": "Atribuir a função Key Vault Contributor à identidade do app"
+      },
+      {
+        "id": "d",
+        "text": "Definir `vnetRouteAllEnabled` como `true` no app, para que todo o tráfego saia pela rede virtual"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "- **a Errada.** o cofre não deve depender dos IPs públicos de saída do app, porque a origem da requisição pode ser outra.\n- **b Correta.** é o que a documentação pede para cofres com restrição de rede.\n- **c Errada.** o problema é de rede, não de permissão; além disso, Contributor é do plano de controle.\n- **d Correta.** apps Linux que acessam private endpoints precisam ser configurados explicitamente para rotear todo o tráfego pela rede virtual.",
+    "references": [
+      "https://learn.microsoft.com/azure/app-service/app-service-key-vault-references",
+      "https://learn.microsoft.com/azure/key-vault/general/secure-key-vault"
+    ]
+  },
+  {
+    "id": "d4-appcfg-001",
+    "domain": "D4",
+    "topic": "D4-2",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Uma API no App Service usa identidade gerenciada para **ler** key-values do App Configuration por meio do provider, sem connection string. Ela não deve criar nem alterar key-values.\n\nQual função atende com o menor privilégio?",
+    "options": [
+      {
+        "id": "a",
+        "text": "App Configuration Data Owner"
+      },
+      {
+        "id": "b",
+        "text": "Key Vault Secrets User"
+      },
+      {
+        "id": "c",
+        "text": "Key Vault Contributor"
+      },
+      {
+        "id": "d",
+        "text": "App Configuration Data Reader"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "`App Configuration Data Reader` permite ler os key-values (e snapshots) usando Microsoft Entra ID, sem guardar segredo na aplicação: o app só precisa do endpoint do store. A atribuição pode levar alguns minutos para propagar.\n\n- **a** dá também permissões de escrita e de gerenciamento (por exemplo, criar e arquivar snapshots), mais do que a leitura necessária.\n- **b** é uma função do Key Vault e não concede acesso a dados do App Configuration.\n- **c** é uma função do plano de controle do Key Vault e não concede acesso a dados do App Configuration.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-app-configuration/howto-integrate-azure-managed-service-identity",
+      "https://learn.microsoft.com/azure/azure-app-configuration/concept-snapshots"
+    ]
+  },
+  {
+    "id": "d4-appcfg-002",
+    "domain": "D4",
+    "topic": "D4-2",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "O store contém: `TestApp:DbEndpoint` sem label = `dev-db`; `TestApp:DbEndpoint` com label `Production` = `prod-db`; e `Other:DbEndpoint` sem label = `other-db`.\n\nO que a última linha do código imprime?",
+    "code": {
+      "lang": "python",
+      "source": "from azure.appconfiguration.provider import load, SettingSelector\nfrom azure.identity import DefaultAzureCredential\n\ncredential = DefaultAzureCredential()\nselects = [SettingSelector(key_filter=\"TestApp:*\", label_filter=\"Production\")]\n\nconfig = load(\n    endpoint=endpoint,\n    credential=credential,\n    selects=selects,\n    trim_prefixes=[\"TestApp:\"],\n)\nprint(config[\"DbEndpoint\"])"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "`prod-db`"
+      },
+      {
+        "id": "b",
+        "text": "`dev-db`"
+      },
+      {
+        "id": "c",
+        "text": "`other-db`"
+      },
+      {
+        "id": "d",
+        "text": "`KeyError`, porque a chave carregada continua sendo `TestApp:DbEndpoint`"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "O `SettingSelector` carrega só as chaves que começam com `TestApp:` **e** têm o label `Production`. Com `trim_prefixes`, a chave `TestApp:DbEndpoint` fica disponível como `DbEndpoint`, e o valor é `prod-db`.\n\n- **b** o `label_filter=\"Production\"` não seleciona o key-value sem label.\n- **c** o `key_filter=\"TestApp:*\"` exclui chaves com outro prefixo.\n- **d** `trim_prefixes` remove o prefixo `TestApp:` das chaves carregadas, então `DbEndpoint` existe.",
+    "references": [
+      "https://learn.microsoft.com/python/api/overview/azure/appconfiguration-provider-readme",
+      "https://learn.microsoft.com/azure/azure-app-configuration/quickstart-python-provider",
+      "https://learn.microsoft.com/azure/azure-app-configuration/concept-key-value"
+    ]
+  },
+  {
+    "id": "d4-appcfg-003",
+    "domain": "D4",
+    "topic": "D4-2",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "No store, a chave `TestApp:MySetting` existe sem label (`default-value`) e com o label `Development` (`dev-value`).\n\nQual valor `builder.Configuration[\"TestApp:MySetting\"]` retorna com o código abaixo?",
+    "code": {
+      "lang": "csharp",
+      "source": "builder.Configuration.AddAzureAppConfiguration(options =>\n{\n    options.Connect(new Uri(endpoint), new DefaultAzureCredential())\n           .Select(keyFilter: \"TestApp:*\", labelFilter: LabelFilter.Null)\n           .Select(keyFilter: \"TestApp:*\", labelFilter: \"Development\");\n});"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "`default-value`"
+      },
+      {
+        "id": "b",
+        "text": "`dev-value`"
+      },
+      {
+        "id": "c",
+        "text": "Os dois valores, concatenados"
+      },
+      {
+        "id": "d",
+        "text": "Uma exceção, porque a mesma chave é carregada duas vezes"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "O provider aplica os `Select` na ordem: primeiro as chaves sem label, depois as com label `Development`. Quando uma chave se repete, vale o último valor carregado. É assim que o label `Development` sobrepõe o valor padrão.\n\n- **a** o segundo `Select` é carregado depois e substitui o valor da mesma chave carregado pelo primeiro.\n- **c** o App Configuration trata cada key-value como entidade independente; não há concatenação.\n- **d** não há erro: carregar a mesma chave com labels diferentes é o padrão de composição (stacking).",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-app-configuration/howto-best-practices",
+      "https://learn.microsoft.com/azure/azure-app-configuration/concept-key-value"
+    ]
+  },
+  {
+    "id": "d4-appcfg-004",
+    "domain": "D4",
+    "topic": "D4-2",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "O app Python abaixo está em execução. Um operador altera `message` no App Configuration para `Olá, novo`, mas **não** altera a chave `sentinel`.\n\nO que o app imprime depois de 1 minuto?",
+    "code": {
+      "lang": "python",
+      "source": "import time\nfrom azure.appconfiguration.provider import load, WatchKey\nfrom azure.identity import DefaultAzureCredential\n\nconfig = load(\n    endpoint=endpoint,\n    credential=DefaultAzureCredential(),\n    refresh_on=[WatchKey(\"sentinel\")],\n    refresh_interval=10,\n)\n\nwhile True:\n    config.refresh()\n    print(config[\"message\"])\n    time.sleep(5)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "`Olá, novo`, porque a cada 10 segundos o provider relê todas as chaves carregadas"
+      },
+      {
+        "id": "b",
+        "text": "Uma exceção, porque `message` mudou sem que `sentinel` mudasse"
+      },
+      {
+        "id": "c",
+        "text": "O valor antigo de `message`: só uma mudança na chave `sentinel` dispara a recarga"
+      },
+      {
+        "id": "d",
+        "text": "O processo é reiniciado automaticamente para aplicar a configuração nova"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "O provider Python monitora apenas as chaves informadas em `refresh_on`. A **sentinel key** é atualizada por último, depois de todas as outras, para que a app recarregue tudo de uma vez. Sem mudar a sentinel, `message` continua com o valor em cache.\n\n- **a** o provider só verifica as chaves de `refresh_on`; as demais só são relidas quando a sentinel muda.\n- **b** não existe exceção: o provider simplesmente não percebe a mudança.\n- **d** a recarga dinâmica ocorre sem reiniciar a aplicação.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-app-configuration/enable-dynamic-configuration-python",
+      "https://learn.microsoft.com/azure/azure-app-configuration/howto-best-practices"
+    ]
+  },
+  {
+    "id": "d4-appcfg-005",
+    "domain": "D4",
+    "topic": "D4-2",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Um app ASP.NET Core usa o código abaixo. Depois que alguém altera `Sentinel` no App Configuration, os valores servidos nunca mudam, mesmo com tráfego constante por vários minutos.\n\nO que está faltando?",
+    "code": {
+      "lang": "csharp",
+      "source": "builder.Configuration.AddAzureAppConfiguration(options =>\n{\n    options.Connect(new Uri(endpoint), new DefaultAzureCredential())\n           .Select(\"TestApp:*\", LabelFilter.Null)\n           .ConfigureRefresh(refresh =>\n               refresh.Register(\"Sentinel\", refreshAll: true)\n                      .SetRefreshInterval(TimeSpan.FromSeconds(30)));\n});\n\nbuilder.Services.AddAzureAppConfiguration();\nbuilder.Services.Configure<Settings>(builder.Configuration.GetSection(\"TestApp:Settings\"));\n\nvar app = builder.Build();\napp.MapGet(\"/\", (IOptionsSnapshot<Settings> settings) => settings.Value.Message);\napp.Run();"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Trocar `IOptionsSnapshot<Settings>` por `IOptions<Settings>`"
+      },
+      {
+        "id": "b",
+        "text": "Reduzir o intervalo de refresh para menos de 30 segundos"
+      },
+      {
+        "id": "c",
+        "text": "Acrescentar `ConfigureKeyVault` à configuração"
+      },
+      {
+        "id": "d",
+        "text": "Chamar `app.UseAzureAppConfiguration()` no pipeline, para o middleware verificar mudanças a cada requisição"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "O refresh no ASP.NET Core é dirigido por requisições: o middleware de `UseAzureAppConfiguration()` roda em cada requisição e, passado o intervalo, verifica a sentinel de forma assíncrona. Sem ele, a mudança nunca é detectada. O código já usa `AddAzureAppConfiguration()` e `IOptionsSnapshot<T>`, como deve.\n\n- **a** `IOptions<T>` não relê a configuração depois da inicialização; o correto para atualização dinâmica é `IOptionsSnapshot<T>`.\n- **b** o intervalo é só o tempo mínimo entre verificações; sem o middleware, nenhuma verificação acontece.\n- **c** isso resolve referências do Key Vault e não tem relação com a atualização dinâmica de valores.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-app-configuration/enable-dynamic-configuration-aspnet-core",
+      "https://learn.microsoft.com/azure/azure-app-configuration/howto-best-practices"
+    ]
+  },
+  {
+    "id": "d4-appcfg-006",
+    "domain": "D4",
+    "topic": "D4-2",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Um dos key-values do store é uma **Key Vault reference**. O app Python carrega as configurações como abaixo e precisa que o provider resolva as referências no Key Vault com `DefaultAzureCredential`.\n\nQual argumento de `load` deve ser acrescentado no lugar do comentário?",
+    "code": {
+      "lang": "python",
+      "source": "config = load(\n    endpoint=endpoint,\n    credential=DefaultAzureCredential(),\n    selects=[SettingSelector(key_filter=\"*\", label_filter=\"prod\")],\n    # ...\n)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "`refresh_on=[WatchKey(\"secret\")]`"
+      },
+      {
+        "id": "b",
+        "text": "`keyvault_credential=DefaultAzureCredential()`"
+      },
+      {
+        "id": "c",
+        "text": "`trim_prefixes=[\"kv:\"]`"
+      },
+      {
+        "id": "d",
+        "text": "`feature_flag_enabled=True`"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "O provider resolve Key Vault references quando recebe credenciais para o cofre: `keyvault_credential` (ou `keyvault_client_configs`, ou um `secret_resolver`). O App Configuration guarda só o URI do segredo; quem lê o Key Vault é a aplicação, então a identidade também precisa de permissão de leitura de segredos no cofre.\n\n- **a** monitora mudanças em uma chave; não resolve referências do Key Vault.\n- **c** só remove prefixos dos nomes das chaves.\n- **d** carrega feature flags, que não têm relação com Key Vault references.",
+    "references": [
+      "https://learn.microsoft.com/python/api/overview/azure/appconfiguration-provider-readme",
+      "https://learn.microsoft.com/azure/azure-app-configuration/use-key-vault-references-dotnet-core"
+    ]
+  },
+  {
+    "id": "d4-appcfg-007",
+    "domain": "D4",
+    "topic": "D4-2",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Os comandos abaixo são executados por um engenheiro com permissão no App Configuration.\n\nSelecione as **duas** afirmações corretas.",
+    "code": {
+      "lang": "bash",
+      "source": "az appconfig kv set --name contoso-config --key TestApp:ApiEndpoint --label Production --value https://api.contoso.com --yes\n\naz appconfig kv set-keyvault --name contoso-config --key TestApp:DbPassword --label Production --secret-identifier https://contoso-kv.vault.azure.net/secrets/DbPassword"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "O App Configuration copia o valor do segredo para o key-value, então o app nunca precisa acessar o Key Vault"
+      },
+      {
+        "id": "b",
+        "text": "O segundo comando grava um key-value que contém o URI do segredo, não o valor do segredo"
+      },
+      {
+        "id": "c",
+        "text": "O primeiro comando só funciona se `--content-type` for informado"
+      },
+      {
+        "id": "d",
+        "text": "Para obter o valor, a identidade do app precisa de permissão de leitura de segredos no Key Vault"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "- **a Errada.** o key-value guarda só o URI do segredo; a aplicação lê o valor diretamente no Key Vault.\n- **b Correta.** é assim que a Key Vault reference funciona.\n- **c Errada.** `--content-type` é opcional.\n- **d Correta.** os dois serviços não se comunicam: a aplicação autentica nos dois (por exemplo, `App Configuration Data Reader` e `Key Vault Secrets User`).",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-app-configuration/use-key-vault-references-dotnet-core",
+      "https://learn.microsoft.com/cli/azure/appconfig/kv",
+      "https://learn.microsoft.com/azure/azure-app-configuration/howto-best-practices"
+    ]
+  },
+  {
+    "id": "d4-appcfg-008",
+    "domain": "D4",
+    "topic": "D4-2",
+    "type": "multiple",
+    "difficulty": 3,
+    "stem": "O app abaixo carrega a configuração a partir de um **snapshot**.\n\nSelecione as **duas** afirmações corretas.",
+    "code": {
+      "lang": "python",
+      "source": "selects = [SettingSelector(snapshot_name=\"release-2026-12-01\")]\nconfig = load(endpoint=endpoint, credential=DefaultAzureCredential(), selects=selects)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Os key-values de um snapshot são imutáveis: depois de criado, o conteúdo não muda"
+      },
+      {
+        "id": "b",
+        "text": "Dá para combinar `snapshot_name` com `key_filter` na mesma `SettingSelector` para filtrar o snapshot"
+      },
+      {
+        "id": "c",
+        "text": "Editar um valor dentro do snapshot atualiza os apps que o referenciam"
+      },
+      {
+        "id": "d",
+        "text": "A função App Configuration Data Reader é suficiente para ler os key-values de um snapshot"
+      }
+    ],
+    "answer": [
+      "a",
+      "d"
+    ],
+    "explanation": "- **a Correta.** snapshots só podem ser criados e arquivados; não podem ser editados, excluídos nem purgados.\n- **b Errada.** `snapshot_name` não pode ser usado junto com `key_filter`, `label_filter` ou `tag_filters`; os filtros são definidos na criação do snapshot.\n- **c Errada.** o snapshot não pode ser editado; para mudar a configuração, crie outro snapshot e troque o nome referenciado.\n- **d Correta.** a permissão de leitura de snapshots está incluída em Data Reader e em Data Owner; criar e arquivar exige mais.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-app-configuration/concept-snapshots",
+      "https://learn.microsoft.com/python/api/overview/azure/appconfiguration-provider-readme"
+    ]
+  },
+  {
+    "id": "d4-appcfg-009",
+    "domain": "D4",
+    "topic": "D4-2",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Um app Python usa o provider com `refresh_on=[WatchKey(\"sentinel\")]`. Você precisa publicar uma mudança em várias chaves e quer que o app a aplique **de forma consistente**.\n\nColoque as etapas na ordem correta.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Atualizar, por último, o valor da chave sentinel (por exemplo, de `1` para `2`)"
+      },
+      {
+        "id": "b",
+        "text": "O provider recarrega todos os valores de uma só vez"
+      },
+      {
+        "id": "c",
+        "text": "Atualizar os key-values de configuração que precisam mudar"
+      },
+      {
+        "id": "d",
+        "text": "Passado o intervalo de refresh, o app chama `refresh()` e o provider detecta que a sentinel mudou"
+      }
+    ],
+    "answer": [
+      "c",
+      "a",
+      "d",
+      "b"
+    ],
+    "explanation": "Ordem: **c** as mudanças vêm primeiro; o app ainda não reage porque só observa a sentinel; **a** a sentinel é a chave que se atualiza depois de concluir a mudança em todas as outras; **d** o provider só verifica quando `refresh()` é chamado e o intervalo já passou; **b** a atualização é feita em bloco, mantendo a configuração consistente.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-app-configuration/enable-dynamic-configuration-python",
+      "https://learn.microsoft.com/azure/azure-app-configuration/howto-best-practices"
+    ]
+  },
+  {
+    "id": "d4-appcfg-010",
+    "domain": "D4",
+    "topic": "D4-2",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Sobre **feature flags** no Azure App Configuration, indique **Sim** para cada afirmação verdadeira e **Não** para cada falsa.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Uma feature flag é armazenada como key-value cuja chave começa com `.appconfig.featureflag/`"
+      },
+      {
+        "id": "b",
+        "text": "Se `requirement_type` não for informado, a feature só fica habilitada quando **todos** os filtros forem verdadeiros"
+      },
+      {
+        "id": "c",
+        "text": "O filtro `Microsoft.TimeWindow` permite habilitar a feature apenas entre um início e um fim"
+      },
+      {
+        "id": "d",
+        "text": "O nome de uma feature flag pode conter o caractere `:`"
+      }
+    ],
+    "answer": [
+      "a",
+      "c"
+    ],
+    "explanation": "- **a Sim.** a chave padrão é esse prefixo reservado mais o nome da feature.\n- **b Não.** o padrão é `Any`: basta um filtro retornar verdadeiro. `All` precisa ser configurado.\n- **c Sim.** é um dos filtros embutidos, com parâmetros `Start`, `End` e, opcionalmente, recorrência.\n- **d Não.** o `:` é proibido em nomes de feature flags.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-app-configuration/feature-management-python-reference",
+      "https://learn.microsoft.com/cli/azure/appconfig/feature",
+      "https://learn.microsoft.com/azure/azure-app-configuration/concept-feature-management"
+    ]
   },
   {
     "id": "d4-otel-001",
@@ -48,13 +867,811 @@
       "source": "from azure.monitor.opentelemetry import configure_azure_monitor\n\nconfigure_azure_monitor()"
     },
     "options": [
-      { "id": "a", "text": "Pela variável de ambiente `APPLICATIONINSIGHTS_CONNECTION_STRING`" },
-      { "id": "b", "text": "Pela variável de ambiente `OTEL_EXPORTER_OTLP_ENDPOINT`" },
-      { "id": "c", "text": "Procura sozinha um Application Insights no mesmo grupo de recursos, usando a identidade gerenciada" },
-      { "id": "d", "text": "Pelo arquivo `applicationinsights.json` na raiz do projeto" }
+      {
+        "id": "a",
+        "text": "Pela variável de ambiente `APPLICATIONINSIGHTS_CONNECTION_STRING`"
+      },
+      {
+        "id": "b",
+        "text": "Pela variável de ambiente `OTEL_EXPORTER_OTLP_ENDPOINT`"
+      },
+      {
+        "id": "c",
+        "text": "Procura sozinha um Application Insights no mesmo grupo de recursos, usando a identidade gerenciada"
+      },
+      {
+        "id": "d",
+        "text": "Pelo arquivo `applicationinsights.json` na raiz do projeto"
+      }
     ],
-    "answer": ["a"],
-    "explanation": "Sem o argumento `connection_string`, a distro lê a connection string da variável `APPLICATIONINSIGHTS_CONNECTION_STRING`.\n\n- **b** configura um exportador OTLP genérico, não o exportador do Azure Monitor.\n- **c** não existe descoberta automática do recurso.\n- **d** `applicationinsights.json` é a configuração do agente Java, não do SDK Python.",
-    "references": ["https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-enable"]
+    "answer": [
+      "a"
+    ],
+    "explanation": "Sem o argumento `connection_string`, a distro lê a connection string da variável `APPLICATIONINSIGHTS_CONNECTION_STRING`. O mesmo vale para a Microsoft OpenTelemetry Distro (`use_microsoft_opentelemetry`).\n\n- **b** configura um exportador OTLP genérico, não o exportador do Azure Monitor.\n- **c** não existe descoberta automática do recurso.\n- **d** `applicationinsights.json` é a configuração do agente Java, não do SDK Python.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-enable"
+    ]
+  },
+  {
+    "id": "d4-otel-002",
+    "domain": "D4",
+    "topic": "D4-3",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Uma API ASP.NET Core usa a Azure Monitor OpenTelemetry Distro, e `APPLICATIONINSIGHTS_CONNECTION_STRING` está definida. Nenhuma outra instrumentação foi adicionada.\n\nQuais dados a distro coleta automaticamente?",
+    "code": {
+      "lang": "csharp",
+      "source": "using Azure.Monitor.OpenTelemetry.AspNetCore;\n\nvar builder = WebApplication.CreateBuilder(args);\nbuilder.Services.AddOpenTelemetry().UseAzureMonitor();\n\nvar app = builder.Build();\napp.MapGet(\"/\", () => \"ok\");\napp.Run();"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Requisições recebidas (ASP.NET Core), chamadas de saída com `HttpClient` e consultas via SqlClient, além de métricas e logs do `ILogger`"
+      },
+      {
+        "id": "b",
+        "text": "Somente as requisições recebidas; dependências exigem pacotes adicionais"
+      },
+      {
+        "id": "c",
+        "text": "Também chamadas gRPC e ao Redis, sem nenhuma configuração extra"
+      },
+      {
+        "id": "d",
+        "text": "Nada: é preciso chamar `AddAspNetCoreInstrumentation()` explicitamente"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "A distro empacota o SDK do OpenTelemetry com instrumentações para ASP.NET Core, `HttpClient` e SqlClient (traces), métricas padrão do Application Insights, logs de `Microsoft.Extensions.Logging` e detectores de recursos do Azure. Basta `UseAzureMonitor()` mais a connection string.\n\n- **b** a distro já inclui as instrumentações de `HttpClient` e SqlClient.\n- **c** gRPC e Redis não estão incluídos; a instrumentação de cliente gRPC, por exemplo, exige pacote e registro próprios.\n- **d** a distro já registra a instrumentação do ASP.NET Core; essa chamada manual é desnecessária.",
+    "references": [
+      "https://learn.microsoft.com/dotnet/api/overview/azure/monitor.opentelemetry.aspnetcore-readme",
+      "https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-enable"
+    ]
+  },
+  {
+    "id": "d4-otel-003",
+    "domain": "D4",
+    "topic": "D4-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "O app abaixo, instrumentado com `configure_azure_monitor()`, cria um span manual sem informar o `kind`.\n\nEm qual consulta do Application Insights o span aparece, e onde fica o atributo `order.id`?",
+    "code": {
+      "lang": "python",
+      "source": "from azure.monitor.opentelemetry import configure_azure_monitor\nfrom opentelemetry import trace\n\nconfigure_azure_monitor()\ntracer = trace.get_tracer(__name__)\n\ndef process_order(order_id: str) -> None:\n    with tracer.start_as_current_span(\"process-order\") as span:\n        span.set_attribute(\"order.id\", order_id)\n        ..."
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "`requests | where name == \"process-order\"`; o atributo vai para `customDimensions`"
+      },
+      {
+        "id": "b",
+        "text": "`traces | where message == \"process-order\"`; o atributo vai para `customDimensions`"
+      },
+      {
+        "id": "c",
+        "text": "`customEvents | where name == \"process-order\"`; o atributo vai para `customMeasurements`"
+      },
+      {
+        "id": "d",
+        "text": "`dependencies | where name == \"process-order\"`; o atributo vai para `customDimensions`"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "Spans dos tipos Client, Producer e Internal (o padrão para spans manuais) viram linhas de `dependencies`; Server e Consumer viram `requests`. Os atributos do span são gravados em `customDimensions`.\n\n- **a** só spans do tipo SERVER ou CONSUMER viram `requests`; para isso seria preciso `kind=SpanKind.SERVER`.\n- **b** `traces` guarda registros de log da aplicação, não spans.\n- **c** eventos personalizados vêm de logs com o atributo `microsoft.custom_event.name`, e atributos de span viram `customDimensions`.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-add-modify",
+      "https://learn.microsoft.com/azure/azure-monitor/app/data-model-complete"
+    ]
+  },
+  {
+    "id": "d4-otel-004",
+    "domain": "D4",
+    "topic": "D4-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Uma API Python que envia telemetria ao Application Insights por uma distro (Azure Monitor ou Microsoft OpenTelemetry Distro) gera telemetria demais. Você quer enviar aproximadamente **10%** dos traces, **sem alterar o código**.\n\nQuais variáveis de ambiente fazem isso?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`OTEL_TRACES_SAMPLER=microsoft.fixed_percentage` e `OTEL_TRACES_SAMPLER_ARG=10`"
+      },
+      {
+        "id": "b",
+        "text": "`OTEL_TRACES_SAMPLER=microsoft.rate_limited` e `OTEL_TRACES_SAMPLER_ARG=0.1`"
+      },
+      {
+        "id": "c",
+        "text": "`OTEL_TRACES_SAMPLER=microsoft.fixed_percentage` e `OTEL_TRACES_SAMPLER_ARG=0.1`"
+      },
+      {
+        "id": "d",
+        "text": "`OTEL_TRACES_SAMPLER=always_on` e `OTEL_TRACES_SAMPLER_ARG=0.1`"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "`microsoft.fixed_percentage` seleciona a amostragem percentual, e `OTEL_TRACES_SAMPLER_ARG` recebe a razão (0,1 = 10%). A outra estratégia é `microsoft.rate_limited`, que limita traces por segundo. Esses valores valem para as duas distros em Python.\n\n- **a** o argumento do amostrador percentual é uma razão entre 0 e 1, não um percentual inteiro.\n- **b** no amostrador rate-limited o argumento é o máximo de traces **por segundo**: 0,1 equivale a um trace a cada 10 segundos, não a 10% do tráfego.\n- **d** `always_on` coleta todos os traces e ignora o argumento.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-configuration",
+      "https://learn.microsoft.com/python/api/overview/azure/monitor-opentelemetry-readme"
+    ]
+  },
+  {
+    "id": "d4-otel-005",
+    "domain": "D4",
+    "topic": "D4-3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A equipe espera que metade dos traces seja enviada ao Application Insights. A Azure Monitor OpenTelemetry Distro para ASP.NET Core (`Azure.Monitor.OpenTelemetry.AspNetCore`), que usa amostragem rate-limited por padrão, está configurada como abaixo, e não há variáveis `OTEL_TRACES_SAMPLER` definidas.\n\nO que acontece?",
+    "code": {
+      "lang": "csharp",
+      "source": "builder.Services.AddOpenTelemetry().UseAzureMonitor(options =>\n{\n    options.SamplingRatio = 0.5F;\n});"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Metade dos traces é enviada"
+      },
+      {
+        "id": "b",
+        "text": "Continua valendo a amostragem rate-limited (até 5 traces por segundo), porque `TracesPerSecond` tem precedência sobre `SamplingRatio`"
+      },
+      {
+        "id": "c",
+        "text": "A inicialização lança uma exceção por configuração conflitante"
+      },
+      {
+        "id": "d",
+        "text": "São enviados 0,5 trace por segundo, porque `SamplingRatio` vira uma taxa"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "A distro usa por padrão amostragem **rate-limited** com até 5,0 traces por segundo. O `TracesPerSecond` já vem com o valor padrão (5,0) e, quando `TracesPerSecond` e `SamplingRatio` estão ambos configurados, `TracesPerSecond` tem precedência. Para amostragem percentual, defina também `options.TracesPerSecond = null`.\n\n- **a** só seria assim se `TracesPerSecond` fosse definido como `null`; enquanto estiver configurado, ele tem precedência.\n- **c** não há erro: as duas opções podem coexistir, e uma delas prevalece.\n- **d** `SamplingRatio` é uma razão entre 0 e 1, não uma taxa por segundo.",
+    "references": [
+      "https://learn.microsoft.com/dotnet/api/overview/azure/monitor.opentelemetry.aspnetcore-readme",
+      "https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-configuration"
+    ]
+  },
+  {
+    "id": "d4-otel-006",
+    "domain": "D4",
+    "topic": "D4-3",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Uma aplicação Flask que também usa `requests` e `psycopg2` chama `configure_azure_monitor()` como abaixo. Você quer desativar **somente** a instrumentação automática do Flask, mantendo as demais.\n\nSelecione as **duas** formas válidas.",
+    "code": {
+      "lang": "python",
+      "source": "from azure.monitor.opentelemetry import configure_azure_monitor\n\nconfigure_azure_monitor()"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Passar `instrumentation_options={\"flask\": {\"enabled\": False}}` para `configure_azure_monitor`"
+      },
+      {
+        "id": "b",
+        "text": "Definir `OTEL_TRACES_EXPORTER=None`"
+      },
+      {
+        "id": "c",
+        "text": "Passar `enable_live_metrics=False`"
+      },
+      {
+        "id": "d",
+        "text": "Definir `OTEL_PYTHON_DISABLED_INSTRUMENTATIONS=flask`"
+      }
+    ],
+    "answer": [
+      "a",
+      "d"
+    ],
+    "explanation": "- **a Correta.** é a opção em código, indexada pelo nome da biblioteca.\n- **b Errada.** desativa a exportação de todos os traces, não só a instrumentação do Flask.\n- **c Errada.** desativa apenas o Live Metrics.\n- **d Correta.** a variável aceita uma lista, separada por vírgulas, de nomes de bibliotecas em minúsculas.",
+    "references": [
+      "https://learn.microsoft.com/python/api/overview/azure/monitor-opentelemetry-readme"
+    ]
+  },
+  {
+    "id": "d4-otel-007",
+    "domain": "D4",
+    "topic": "D4-3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "As APIs `orders` e `billing` enviam telemetria para o **mesmo** recurso do Application Insights e aparecem como um único nó no Application Map.\n\nComo fazer cada serviço aparecer como um nó separado?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Definir um `service.instance.id` diferente em cada serviço"
+      },
+      {
+        "id": "b",
+        "text": "Reduzir o `sampling_ratio` em um dos serviços"
+      },
+      {
+        "id": "c",
+        "text": "Definir `OTEL_SERVICE_NAME` com um nome diferente em cada serviço, que vira o Cloud Role Name"
+      },
+      {
+        "id": "d",
+        "text": "Definir `OTEL_TRACES_EXPORTER` com valores diferentes em cada serviço"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "O Application Map identifica cada componente pelo **Cloud Role Name**, derivado de `service.namespace` e `service.name` (com fallback para `service.name`). `OTEL_SERVICE_NAME` define `service.name`. Quando vários serviços enviam ao mesmo recurso, definir o nome é obrigatório para representá-los corretamente.\n\n- **a** esse atributo define o Cloud Role Instance, não o Cloud Role Name que nomeia o nó.\n- **b** amostragem controla o volume de telemetria e não altera o nome do componente.\n- **d** controla o exportador de traces e não o nome do componente.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-configuration",
+      "https://learn.microsoft.com/azure/azure-monitor/app/app-map"
+    ]
+  },
+  {
+    "id": "d4-otel-008",
+    "domain": "D4",
+    "topic": "D4-3",
+    "type": "multiple",
+    "difficulty": 3,
+    "stem": "O serviço `orders` (Python) chama o serviço `billing` (ASP.NET Core) por HTTP, e as duas instrumentações propagam o contexto pelo cabeçalho `traceparent`. A consulta abaixo lista a telemetria de **uma** transação.\n\nSelecione as **duas** afirmações corretas sobre o resultado esperado.",
+    "code": {
+      "lang": "kql",
+      "source": "union requests, dependencies\n| where operation_Id == \"4bf92f3577b34da6a3ce929d0e0e4736\"\n| project timestamp, itemType, cloud_RoleName, name, id, operation_ParentId\n| order by timestamp asc"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "O `billing` gera um `operation_Id` novo, e a correlação com `orders` só é possível comparando `timestamp`"
+      },
+      {
+        "id": "b",
+        "text": "As linhas dos dois serviços têm o mesmo `operation_Id`"
+      },
+      {
+        "id": "c",
+        "text": "A dependency em `orders` tem `operation_ParentId` igual ao `id` do request em `billing`"
+      },
+      {
+        "id": "d",
+        "text": "O `operation_ParentId` do request em `billing` aponta para o `id` da dependency em `orders` que fez a chamada HTTP"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "- **a Errada.** o `operation_Id` identifica a operação raiz e é compartilhado entre os componentes; não se correlaciona por horário.\n- **b Correta.** o `operation_Id` agrupa a telemetria de uma operação em vários componentes.\n- **c Errada.** a relação é a inversa: o pai do request em `billing` é a dependency em `orders`.\n- **d Correta.** o `id` da dependency é usado na correlação com o request correspondente, e `operation_ParentId` identifica o pai imediato.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-monitor/app/data-model-complete",
+      "https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api",
+      "https://learn.microsoft.com/dotnet/core/diagnostics/distributed-tracing-concepts"
+    ]
+  },
+  {
+    "id": "d4-otel-009",
+    "domain": "D4",
+    "topic": "D4-3",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "O serviço `orders` chama o serviço `billing` por HTTP, e os dois usam instrumentação automática com propagação W3C Trace Context.\n\nColoque o fluxo de uma transação na ordem em que acontece.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Os dois serviços exportam os spans para o Azure Monitor, onde o span cliente vira `dependencies` e o span servidor vira `requests`"
+      },
+      {
+        "id": "b",
+        "text": "Ao chamar o `billing`, a instrumentação HTTP do cliente cria um span de dependência e injeta o cabeçalho `traceparent`"
+      },
+      {
+        "id": "c",
+        "text": "O `orders` recebe a requisição e cria o span raiz, com um trace-id novo"
+      },
+      {
+        "id": "d",
+        "text": "O `billing` extrai o `traceparent` e cria o span do request como filho, reaproveitando o mesmo trace-id"
+      }
+    ],
+    "answer": [
+      "c",
+      "b",
+      "d",
+      "a"
+    ],
+    "explanation": "Ordem: **c** a raiz da transação nasce na primeira requisição recebida; **b** o `traceparent` carrega o trace-id e o span-id do chamador; **d** o span filho continua a mesma trace e referencia o span pai; **a** só depois de coletados os spans são mapeados para as tabelas e correlacionados na mesma transação.",
+    "references": [
+      "https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api",
+      "https://learn.microsoft.com/dotnet/core/diagnostics/distributed-tracing-concepts",
+      "https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-add-modify"
+    ]
+  },
+  {
+    "id": "d4-otel-010",
+    "domain": "D4",
+    "topic": "D4-3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "O código abaixo usa a Azure Monitor OpenTelemetry Distro (pacote `azure-monitor-opentelemetry`), define o amostrador por variável de ambiente e também passa `sampling_ratio` à distro.\n\nQual percentual de traces o app envia?",
+    "code": {
+      "lang": "python",
+      "source": "import os\nfrom azure.monitor.opentelemetry import configure_azure_monitor\n\nos.environ[\"OTEL_TRACES_SAMPLER\"] = \"always_on\"\n\nconfigure_azure_monitor(sampling_ratio=0.1)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "10%: argumentos passados em código sempre têm prioridade sobre variáveis de ambiente"
+      },
+      {
+        "id": "b",
+        "text": "Até 5 traces por segundo, o amostrador rate-limited padrão"
+      },
+      {
+        "id": "c",
+        "text": "Nenhum: `always_on` não é um valor válido e a inicialização falha"
+      },
+      {
+        "id": "d",
+        "text": "100%: a configuração de amostragem por variável de ambiente tem precedência sobre as opções da distro"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "A documentação da distro avisa que, para amostragem, a configuração por variáveis de ambiente tem precedência sobre as opções da distro (como `sampling_ratio` e `traces_per_second`). Como `OTEL_TRACES_SAMPLER=always_on`, todos os traces são coletados. (Na Microsoft OpenTelemetry Distro para Python, a documentação manda não reaproveitar `sampling_ratio` e `traces_per_second`: o sampling é configurado só por variáveis de ambiente.)\n\n- **a** para a amostragem a regra é a inversa: as variáveis de ambiente prevalecem sobre as opções da distro.\n- **b** o amostrador padrão só vale quando nada é configurado; aqui `always_on` foi escolhido pela variável.\n- **c** `always_on` é um dos valores aceitos para `OTEL_TRACES_SAMPLER`.",
+    "references": [
+      "https://learn.microsoft.com/python/api/overview/azure/monitor-opentelemetry-readme",
+      "https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-configuration"
+    ]
+  },
+  {
+    "id": "d4-otel-011",
+    "domain": "D4",
+    "topic": "D4-3",
+    "type": "yesno",
+    "difficulty": 2,
+    "stem": "Sobre o mapeamento e a configuração do OpenTelemetry no Application Insights, indique **Sim** para cada afirmação verdadeira e **Não** para cada falsa.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Um span com `SpanKind.CLIENT` aparece em `dependencies`, e um span com `SpanKind.SERVER` aparece em `requests`"
+      },
+      {
+        "id": "b",
+        "text": "As métricas também são amostradas junto com os traces"
+      },
+      {
+        "id": "c",
+        "text": "Os registros de log da aplicação ficam na tabela `traces`"
+      },
+      {
+        "id": "d",
+        "text": "A distro Python não lê `APPLICATIONINSIGHTS_CONNECTION_STRING`; a connection string só pode ser passada em código"
+      }
+    ],
+    "answer": [
+      "a",
+      "c"
+    ],
+    "explanation": "- **a Sim.** Server e Consumer viram `requests`; Client, Producer e Internal viram `dependencies`.\n- **b Não.** a amostragem vale para traces (e, opcionalmente, logs ligados a eles); métricas nunca são amostradas.\n- **c Sim.** por razões históricas, o Application Insights guarda registros de log em `traces`; os spans ficam em `requests` e `dependencies`.\n- **d Não.** sem o argumento `connection_string`, a distro lê a variável de ambiente.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-add-modify",
+      "https://learn.microsoft.com/azure/azure-monitor/app/data-model-complete",
+      "https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-configuration",
+      "https://learn.microsoft.com/python/api/overview/azure/monitor-opentelemetry-readme"
+    ]
+  },
+  {
+    "id": "d4-kql-001",
+    "domain": "D4",
+    "topic": "D4-4",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Na tabela `requests` do Application Insights, você precisa do **número de requisições com falha** na **última hora**, agrupado em intervalos de **5 minutos**.\n\nQual consulta KQL atende?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`requests | where timestamp > ago(1h) and success == false | summarize count() by bin(timestamp, 5m)`"
+      },
+      {
+        "id": "b",
+        "text": "`requests | where timestamp > ago(1h) | summarize count() by success, timestamp`"
+      },
+      {
+        "id": "c",
+        "text": "`requests | summarize count() by bin(timestamp, 5m) | where success == false`"
+      },
+      {
+        "id": "d",
+        "text": "`requests | where success == false | take 5m`"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "Filtre antes (`where`) e agregue depois (`summarize ... by bin(timestamp, 5m)`).\n\n- **b** agrupa por cada timestamp exato, não em intervalos de 5 minutos.\n- **c** a coluna `success` deixa de existir depois do `summarize`, que só mantém as colunas do `by` e as agregações.\n- **d** `take` recebe um número de linhas, não um intervalo de tempo.",
+    "references": [
+      "https://learn.microsoft.com/kusto/query/summarize-operator"
+    ]
+  },
+  {
+    "id": "d4-kql-002",
+    "domain": "D4",
+    "topic": "D4-4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A consulta abaixo roda no Application Insights.\n\nQuais colunas o resultado tem?",
+    "code": {
+      "lang": "kql",
+      "source": "requests\n| where timestamp > ago(24h)\n| summarize percentiles(duration, 50, 95) by bin(timestamp, 1h)\n| render timechart"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "`timestamp`, `percentile_duration_50` e `percentile_duration_95`"
+      },
+      {
+        "id": "b",
+        "text": "`timestamp`, `p50` e `p95`"
+      },
+      {
+        "id": "c",
+        "text": "`timestamp` e `percentiles_duration`, com um array `[p50, p95]`"
+      },
+      {
+        "id": "d",
+        "text": "`timestamp` e `duration`, com a mediana"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "`percentiles(duration, 50, 95)` calcula vários percentis de uma vez, cada um em sua coluna (`percentile_duration_50`, `percentile_duration_95`). O `summarize` mantém apenas a coluna do `by` (`timestamp`, agrupado em intervalos de 1 hora) e as agregações; `render` só indica a visualização.\n\n- **b** os nomes não são esses: `percentiles` gera colunas no formato `percentile_<coluna>_<percentil>`.\n- **c** um único array é o resultado de `percentiles_array()`; `percentiles()` devolve cada percentil em uma coluna separada.\n- **d** `percentiles` não preserva `duration`: o resultado só tem as colunas do `by` e as agregações.",
+    "references": [
+      "https://learn.microsoft.com/kusto/query/percentiles-aggregation-function",
+      "https://learn.microsoft.com/azure/azure-monitor/logs/get-started-queries"
+    ]
+  },
+  {
+    "id": "d4-kql-003",
+    "domain": "D4",
+    "topic": "D4-4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Você migra a consulta abaixo, do Application Insights (classic), para o **Log Analytics workspace** onde a mesma telemetria está nas tabelas `App*`.\n\nQual versão funciona?",
+    "code": {
+      "lang": "kql",
+      "source": "requests\n| where timestamp > ago(1h) and success == false\n| summarize failed = count() by bin(timestamp, 5m)"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "`AppRequests | where timestamp > ago(1h) and success == false | summarize failed = count() by bin(timestamp, 5m)`"
+      },
+      {
+        "id": "b",
+        "text": "`AppRequests | where TimeGenerated > ago(1h) and Success == false | summarize failed = count() by bin(TimeGenerated, 5m)`"
+      },
+      {
+        "id": "c",
+        "text": "`requests | where TimeGenerated > ago(1h) and Success == false | summarize failed = count() by bin(TimeGenerated, 5m)`"
+      },
+      {
+        "id": "d",
+        "text": "`AppRequests | where TimeGenerated > ago(1h) and Success == false | summarize failed = count() by bin(timestamp, 5m)`"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "No workspace, a tabela `requests` vira `AppRequests`, e as colunas passam a ter outros nomes: `success` vira `Success` e a coluna de tempo é `TimeGenerated`. Os nomes de tabelas e colunas de consultas escritas para o Application Insights não funcionam no workspace sem essa tradução.\n\n- **a** no workspace as colunas mudam de nome: o tempo é `TimeGenerated` e o campo é `Success`; além disso, o KQL diferencia maiúsculas de minúsculas.\n- **c** `requests` é o nome da tabela no Application Insights; no workspace ela se chama `AppRequests`.\n- **d** o filtro está certo, mas `timestamp` não existe no workspace e o `bin` deveria usar `TimeGenerated`.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-monitor/app/apm-tables",
+      "https://learn.microsoft.com/azure/azure-monitor/app/data-model-complete",
+      "https://learn.microsoft.com/azure/azure-monitor/logs/log-standard-columns"
+    ]
+  },
+  {
+    "id": "d4-kql-004",
+    "domain": "D4",
+    "topic": "D4-4",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A consulta abaixo, no Application Insights, tenta listar requests com suas dependências. Em uma transação distribuída há **dois** requests (um por serviço) com o mesmo `operation_Id`.\n\nO que o `join` sem `kind` faz com esses requests?",
+    "code": {
+      "lang": "kql",
+      "source": "requests\n| where timestamp > ago(1h)\n| join (dependencies | where timestamp > ago(1h)) on operation_Id"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "Mantém os dois requests, porque o padrão é o `inner`"
+      },
+      {
+        "id": "b",
+        "text": "Devolve apenas os requests que não têm dependência"
+      },
+      {
+        "id": "c",
+        "text": "Usa o `innerunique`, o padrão: deduplica o lado esquerdo pela chave `operation_Id`, então só um dos dois requests entra no resultado"
+      },
+      {
+        "id": "d",
+        "text": "Falha, porque o `join` exige `kind` explícito"
+      }
+    ],
+    "answer": [
+      "c"
+    ],
+    "explanation": "O `join` sem `kind` é `innerunique`: um inner join com **deduplicação do lado esquerdo** pela chave de junção. Com dois requests no mesmo `operation_Id`, só um é considerado. Para preservar todos, use `kind=inner` (ou `leftouter` para manter também requests sem dependência).\n\n- **a** o padrão do `join` é `innerunique`; manter todas as linhas combinadas exige `kind=inner`.\n- **b** isso seria um anti join (`kind=leftanti`), que não é o padrão.\n- **d** `kind` é opcional; sem ele vale `innerunique`.",
+    "references": [
+      "https://learn.microsoft.com/kusto/query/join-operator"
+    ]
+  },
+  {
+    "id": "d4-kql-005",
+    "domain": "D4",
+    "topic": "D4-4",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A consulta abaixo calcula a taxa de falha por intervalo. Alguém move a linha `| render timechart` para logo antes de `| extend failureRate = ...`.\n\nO que acontece?",
+    "code": {
+      "lang": "kql",
+      "source": "requests\n| where timestamp > ago(6h)\n| summarize total = count(), failed = countif(success == false) by bin(timestamp, 15m)\n| extend failureRate = 100.0 * failed / total\n| render timechart"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "A consulta roda, mas o gráfico ignora a coluna `failureRate`"
+      },
+      {
+        "id": "b",
+        "text": "O `render` passa a arredondar `total` e `failed` antes do `extend`"
+      },
+      {
+        "id": "c",
+        "text": "O `extend` passa a ser executado no cliente, depois de desenhar o gráfico"
+      },
+      {
+        "id": "d",
+        "text": "A consulta falha: `render` precisa ser o último operador"
+      }
+    ],
+    "answer": [
+      "d"
+    ],
+    "explanation": "`render` instrui o cliente a visualizar o resultado: não altera os dados e deve ser o **último** operador da consulta, aplicado a um único fluxo tabular. Depois dele não pode haver `extend`.\n\n- **a** `render` não pode ser seguido por outros operadores; a consulta não chega a rodar.\n- **b** `render` não modifica dados; ele só indica ao cliente como visualizar o resultado.\n- **c** todos os operadores de dados rodam no serviço; `render` é só uma dica de visualização para o cliente.",
+    "references": [
+      "https://learn.microsoft.com/kusto/query/render-operator",
+      "https://learn.microsoft.com/azure/azure-monitor/logs/get-started-queries"
+    ]
+  },
+  {
+    "id": "d4-kql-006",
+    "domain": "D4",
+    "topic": "D4-4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Um painel precisa de **um ponto por intervalo de 5 minutos** na última hora, inclusive dos intervalos sem nenhuma requisição, que devem aparecer com `0`.\n\nQual consulta do Application Insights atende?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`requests | where timestamp > ago(1h) | summarize total = count() by bin(timestamp, 5m)`"
+      },
+      {
+        "id": "b",
+        "text": "`requests | make-series total = count() default = 0 on timestamp from ago(1h) to now() step 5m`"
+      },
+      {
+        "id": "c",
+        "text": "`requests | where timestamp > ago(1h) | top 12 by timestamp`"
+      },
+      {
+        "id": "d",
+        "text": "`requests | where timestamp > ago(1h) | summarize total = count() by timestamp`"
+      }
+    ],
+    "answer": [
+      "b"
+    ],
+    "explanation": "O `make-series` cria uma série ao longo de um eixo (`on timestamp`) com início, fim e `step` definidos, e preenche os passos sem dados com o valor `default` (0 por padrão). O resultado traz os valores e os instantes como arrays, que `render timechart` consegue desenhar.\n\n- **a** o `summarize` agrupa só os registros que existem; intervalos sem requisições não ganham linha.\n- **c** devolve as 12 requisições mais recentes, não um valor por intervalo.\n- **d** agrupa por cada valor exato de `timestamp`, e não em intervalos de 5 minutos.",
+    "references": [
+      "https://learn.microsoft.com/kusto/query/make-series-operator",
+      "https://learn.microsoft.com/azure/azure-monitor/logs/get-started-queries",
+      "https://learn.microsoft.com/kusto/query/bin-function"
+    ]
+  },
+  {
+    "id": "d4-kql-007",
+    "domain": "D4",
+    "topic": "D4-4",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "No Application Insights, qual consulta devolve as **5 requisições mais lentas** da última hora, da mais lenta para a mais rápida?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`requests | where timestamp > ago(1h) | top 5 by duration desc`"
+      },
+      {
+        "id": "b",
+        "text": "`requests | where timestamp > ago(1h) | take 5 | sort by duration desc`"
+      },
+      {
+        "id": "c",
+        "text": "`requests | where timestamp > ago(1h) | sort by duration desc`"
+      },
+      {
+        "id": "d",
+        "text": "`requests | where timestamp > ago(1h) | top 5 by timestamp desc`"
+      }
+    ],
+    "answer": [
+      "a"
+    ],
+    "explanation": "`top 5 by duration desc` ordena no servidor e devolve só as 5 primeiras linhas. `take` retorna linhas em ordem arbitrária, e `sort` não limita o resultado.\n\n- **b** `take` escolhe 5 linhas arbitrárias antes da ordenação; o resultado não são as 5 mais lentas.\n- **c** `sort` ordena, mas não limita o número de linhas: devolve todas as requisições da hora.\n- **d** devolve as 5 mais recentes, não as mais lentas.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-monitor/logs/get-started-queries"
+    ]
+  },
+  {
+    "id": "d4-kql-008",
+    "domain": "D4",
+    "topic": "D4-4",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "A consulta abaixo roda em um Log Analytics workspace que recebe métricas da plataforma.\n\nSelecione as **duas** afirmações corretas.",
+    "code": {
+      "lang": "kql",
+      "source": "AzureMetrics\n| where TimeGenerated > ago(24h)\n| where MetricName == \"Percentage CPU\"\n| summarize avg(Average), max(Maximum) by Resource, bin(TimeGenerated, 1h)\n| render timechart"
+    },
+    "options": [
+      {
+        "id": "a",
+        "text": "A tabela `AzureMetrics` só contém telemetria de aplicações instrumentadas com OpenTelemetry"
+      },
+      {
+        "id": "b",
+        "text": "`Average` e `Maximum` são estatísticas já agregadas no `TimeGrain` de cada registro da métrica"
+      },
+      {
+        "id": "c",
+        "text": "`bin(TimeGenerated, 1h)` altera o `TimeGrain` das métricas na origem"
+      },
+      {
+        "id": "d",
+        "text": "`Resource` traz o nome do recurso que emitiu a métrica, e o `bin` reagrupa os registros em intervalos de 1 hora"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "- **a Errada.** `AzureMetrics` guarda métricas emitidas por serviços do Azure; a telemetria de aplicação fica nas tabelas `App*`.\n- **b Correta.** cada registro resume a métrica em um intervalo (por exemplo, `PT1M`), com Average, Minimum, Maximum, Total e Count.\n- **c Errada.** `bin` só reagrupa o resultado da consulta; não altera como a plataforma emite a métrica.\n- **d Correta.** a coluna `Resource` identifica o recurso; o `summarize ... by bin(TimeGenerated, 1h)` produz uma linha por recurso e por hora.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-monitor/reference/tables/azuremetrics",
+      "https://learn.microsoft.com/azure/azure-monitor/logs/get-started-queries"
+    ]
+  },
+  {
+    "id": "d4-kql-009",
+    "domain": "D4",
+    "topic": "D4-4",
+    "type": "multiple",
+    "difficulty": 2,
+    "stem": "Sobre consultar a mesma telemetria no **Application Insights (classic)** e no **Log Analytics workspace**, selecione as **duas** afirmações corretas.",
+    "options": [
+      {
+        "id": "a",
+        "text": "Os nomes de tabelas e colunas são idênticos; só muda o editor de consultas"
+      },
+      {
+        "id": "b",
+        "text": "`requests` e `dependencies` viram `AppRequests` e `AppDependencies` no workspace"
+      },
+      {
+        "id": "c",
+        "text": "No workspace, `Success` e `ResultCode` não existem; a falha só pode ser medida pela tabela de exceções"
+      },
+      {
+        "id": "d",
+        "text": "`operation_Id` vira `OperationId` e `cloud_RoleName` vira `AppRoleName` no workspace"
+      }
+    ],
+    "answer": [
+      "b",
+      "d"
+    ],
+    "explanation": "- **a Errada.** a documentação alerta que os nomes de tabelas e campos são diferentes entre as duas experiências.\n- **b Correta.** o workspace usa o prefixo `App` para as tabelas de telemetria de aplicação.\n- **c Errada.** `AppRequests` tem `Success` e `ResultCode`, equivalentes a `success` e `resultCode`.\n- **d Correta.** os campos de contexto também têm nomes próprios no workspace.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-monitor/app/apm-tables",
+      "https://learn.microsoft.com/azure/azure-monitor/app/data-model-complete",
+      "https://learn.microsoft.com/azure/azure-monitor/reference/tables/apprequests"
+    ]
+  },
+  {
+    "id": "d4-kql-010",
+    "domain": "D4",
+    "topic": "D4-4",
+    "type": "ordering",
+    "difficulty": 2,
+    "stem": "Monte, na ordem correta, a consulta do Application Insights que mostra em um gráfico de barras as **5 operações com o maior p95 de duração** na última hora.",
+    "options": [
+      {
+        "id": "a",
+        "text": "`| top 5 by p95 desc`"
+      },
+      {
+        "id": "b",
+        "text": "`requests`"
+      },
+      {
+        "id": "c",
+        "text": "`| render barchart`"
+      },
+      {
+        "id": "d",
+        "text": "`| summarize p95 = percentile(duration, 95) by name`"
+      },
+      {
+        "id": "e",
+        "text": "`| where timestamp > ago(1h)`"
+      }
+    ],
+    "answer": [
+      "b",
+      "e",
+      "d",
+      "a",
+      "c"
+    ],
+    "explanation": "Ordem: **b** a consulta começa pela tabela, que define o escopo; **e** o filtro de tempo vem logo após a tabela, antes de agregar; depois do `summarize` a coluna `timestamp` não existiria; **d** agrega o p95 por operação; **a** ordena e limita usando a coluna criada no `summarize`; **c** `render` é sempre o último operador.",
+    "references": [
+      "https://learn.microsoft.com/azure/azure-monitor/logs/get-started-queries",
+      "https://learn.microsoft.com/kusto/query/render-operator",
+      "https://learn.microsoft.com/kusto/query/percentiles-aggregation-function"
+    ]
+  },
+  {
+    "id": "d4-kql-011",
+    "domain": "D4",
+    "topic": "D4-4",
+    "type": "ordering",
+    "difficulty": 3,
+    "stem": "Monte, na ordem correta, a consulta do Application Insights que mostra os **5 destinos de dependência com mais falhas**, considerando só dependências ligadas a requests que também falharam nos últimos 30 minutos.",
+    "options": [
+      {
+        "id": "a",
+        "text": "`| summarize failures = count() by target`"
+      },
+      {
+        "id": "b",
+        "text": "`requests | where timestamp > ago(30m) and success == false`"
+      },
+      {
+        "id": "c",
+        "text": "`| top 5 by failures desc`"
+      },
+      {
+        "id": "d",
+        "text": "`| join kind=inner (dependencies | where timestamp > ago(30m) and success == false) on operation_Id`"
+      }
+    ],
+    "answer": [
+      "b",
+      "d",
+      "a",
+      "c"
+    ],
+    "explanation": "Ordem: **b** começa pelos requests com falha, já filtrados no tempo; **d** liga cada request às dependências com falha da mesma operação, pela chave `operation_Id`; **a** só depois do join existe a coluna `target` (vem de `dependencies`), e a contagem é feita por destino; **c** ordena e limita usando a coluna criada no `summarize`.",
+    "references": [
+      "https://learn.microsoft.com/kusto/query/join-operator",
+      "https://learn.microsoft.com/azure/azure-monitor/app/data-model-complete",
+      "https://learn.microsoft.com/azure/azure-monitor/logs/get-started-queries"
+    ]
   }
 ]
